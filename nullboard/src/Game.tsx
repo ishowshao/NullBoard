@@ -7,6 +7,10 @@ import { GameSnapshot } from './gameSave';
 import { adjacentCell, copyAllRules, initialBoard, levels, overtimeBoard, SIZE, standardRules } from './game';
 import './game.css';
 
+function moveLabel(index: number) {
+  return `第 ${Math.floor(index / SIZE) + 1} 行第 ${index % SIZE + 1} 列`;
+}
+
 export default function Game() {
   const cells = useRef<(HTMLButtonElement | null)[]>([]);
   const boardPanel = useRef<HTMLElement>(null);
@@ -30,6 +34,7 @@ export default function Game() {
   const [rehearsing, setRehearsing] = useState(false);
   const [showDistance, setShowDistance] = useState(false);
   const [preview, setPreview] = useState<number | null>(null);
+  const [referenceMove, setReferenceMove] = useState<number | null>(null);
   const focusBoard = useRef(false);
   const result = useRef<HTMLDivElement | null>(null);
   const focusResult = useRef(false);
@@ -47,6 +52,8 @@ export default function Game() {
   const previewBoard = preview === null ? null : rules.toggle(board, preview);
   const distance = showDistance && previewBoard ? rules.solve(board)?.length : undefined;
   const nextDistance = showDistance && previewBoard ? rules.solve(previewBoard)?.length : undefined;
+  const referenceBoard = referenceMove === null ? null : rules.toggle(board, referenceMove);
+  const referenceDistance = showDistance && referenceBoard ? rules.solve(referenceBoard)?.length : undefined;
   const dailyBest = claimedDate ? dailyBests[claimedDate] : undefined;
   useEffect(() => {
     if (museum) {
@@ -80,8 +87,12 @@ export default function Game() {
       rehearsalSummary.current?.focus();
     }
   }, [hint, preview]);
+  function clearRehearsal() {
+    setPreview(null);
+    setReferenceMove(null);
+  }
   function resetBoard(nextBoard: boolean[]) {
-    setBoard(nextBoard); setHistory([]); setFuture([]); setHint(null); setPreview(null); focusBoard.current = true;
+    setBoard(nextBoard); setHistory([]); setFuture([]); setHint(null); clearRehearsal(); focusBoard.current = true;
   }
   function startDaily(date: string) {
     const next = dailyBoard(date);
@@ -93,7 +104,7 @@ export default function Game() {
     const next = rules.toggle(board, index);
     const clearsBoard = !next.some(Boolean);
     focusResult.current = clearsBoard;
-    setFuture([]); setHistory([...history, board]); setBoard(next); setHint(null); setPreview(null);
+    setFuture([]); setHistory([...history, board]); setBoard(next); setHint(null); clearRehearsal();
     return clearsBoard;
   }
   function undo(trigger: HTMLButtonElement) {
@@ -101,7 +112,7 @@ export default function Game() {
       historyFocus.current = { from: trigger, to: 'redo' };
     }
     setFuture([...future, board]); setBoard(history[history.length - 1]);
-    setHistory(history.slice(0, -1)); setHint(null); setPreview(null);
+    setHistory(history.slice(0, -1)); setHint(null); clearRehearsal();
   }
   function redo(trigger: HTMLButtonElement) {
     const next = future[future.length - 1];
@@ -111,7 +122,7 @@ export default function Game() {
       historyFocus.current = { from: trigger, to: 'undo' };
     }
     setHistory([...history, board]); setBoard(next); setFuture(future.slice(0, -1));
-    setHint(null); setPreview(null); focusResult.current = clearsBoard;
+    setHint(null); clearRehearsal(); focusResult.current = clearsBoard;
   }
   function restart(next = level) {
     setClaimedDate(undefined);
@@ -126,7 +137,7 @@ export default function Game() {
     setClaimedDate(saved.claimedDate);
     setFuture([]); setLevel(saved.level); setBoard(saved.board); setHistory(saved.history); setOvertime(saved.overtime);
     setCopyAll(saved.copyAll); setChallenging(saved.challenging); setRehearsing(saved.rehearsing);
-    setHint(null); setPreview(null);
+    setHint(null); clearRehearsal();
     focusResult.current = !saved.board.some(Boolean); focusBoard.current = !focusResult.current;
   }
   if (museum) return <><div className="museum-return"><button ref={museumExit} onClick={() => setMuseum(false)}>← 返回清空待办局 · 保留本局</button></div><App /></>;
@@ -170,11 +181,20 @@ export default function Game() {
               setRehearsing(true); setPreview(hint); setHint(null);
             }}>演练建议一步</button>}
             <div className="game-rehearsal">
-              <button aria-pressed={rehearsing} disabled={won} onClick={() => { setRehearsing(!rehearsing); setPreview(null); setHint(null); }}>演练模式</button>
-              <p id="rehearsal-help">{rehearsing ? '先选一个格子，看清连锁反应，再决定是否执行。预览不计步。' : '怕越忙越乱？开启演练，先看一步会发生什么。'}</p>
+              <button aria-pressed={rehearsing} disabled={won} onClick={() => { setRehearsing(!rehearsing); clearRehearsal(); setHint(null); }}>演练模式</button>
+              <p id="rehearsal-help">{rehearsing ? '预览不计步。可记下一步作对照，再选另一格比较，两步都不会自动执行。' : '怕越忙越乱？开启演练，先看一步会发生什么。'}</p>
               {rehearsing && !won && <label className="rehearsal-distance"><input type="checkbox" checked={showDistance} onChange={event => setShowDistance(event.target.checked)} /> 显示最少还要几步</label>}
-              <p ref={rehearsalSummary} className="rehearsal-status" role="status" aria-atomic="true" tabIndex={-1}>{previewBoard && preview !== null ? `演练第 ${Math.floor(preview / SIZE) + 1} 行第 ${preview % SIZE + 1} 列：待办 ${remaining} → ${previewBoard.filter(Boolean).length} 项。${distance !== undefined && nextDistance !== undefined ? `最少还需 ${distance} → ${nextDistance} 步（走出这一步后）。` : ''}${previewBoard.some(Boolean) ? '这只是预览，待办尚未改变。' : '执行这一步即可下班！'}` : rehearsing && !won ? '点击棋盘选一步，◎ 标记演练起点。' : ''}</p>
-              {rehearsing && !won && <div className="rehearsal-actions"><button disabled={preview === null} onClick={() => { if (preview !== null) { const index = preview; if (!play(index)) cells.current[index]?.focus(); } }}>执行这一步</button><button disabled={preview === null} onClick={() => { const index = preview; setPreview(null); if (index !== null) cells.current[index]?.focus(); }}>取消演练</button></div>}
+              <p ref={rehearsalSummary} className="rehearsal-status" role="status" aria-atomic="true" tabIndex={-1}>
+                {previewBoard && preview !== null ? `演练${moveLabel(preview)}：待办 ${remaining} → ${previewBoard.filter(Boolean).length} 项。${distance !== undefined && nextDistance !== undefined ? `最少还需 ${distance} → ${nextDistance} 步（走出这一步后）。` : ''}${previewBoard.some(Boolean) ? '这只是预览，待办尚未改变。' : '执行这一步即可下班！'}` : rehearsing && !won ? '点击棋盘选一步，◎ 标记演练起点。' : ''}
+                {referenceMove !== null && referenceBoard && <span className="rehearsal-reference">
+                  {`对照步（${moveLabel(referenceMove)}）：剩 ${referenceBoard.filter(Boolean).length} 项待办${referenceDistance === undefined ? '' : `，最少还需 ${referenceDistance} 步`}。${preview === null || preview === referenceMove ? '再选另一格比较。' : '两步各自从当前棋盘试走。'}`}
+                </span>}
+              </p>
+              {rehearsing && !won && <div className="rehearsal-actions">
+                <button disabled={preview === null} onClick={() => { if (preview !== null) { const index = preview; if (!play(index)) cells.current[index]?.focus(); } }}>执行这一步</button>
+                <button disabled={preview === null && referenceMove === null} onClick={() => { const index = preview ?? referenceMove; clearRehearsal(); if (index !== null) cells.current[index]?.focus(); }}>取消演练</button>
+                <button disabled={preview === null} onClick={() => { if (preview !== null) { setReferenceMove(preview); cells.current[preview]?.focus(); } }}>记为对照步</button>
+              </div>}
             </div>
           </section>
           <aside className="game-notes">
@@ -198,7 +218,7 @@ export default function Game() {
         </div>
         <DailyChallenge onStart={startDaily} headingRef={dailyHeading} onBackToBoard={() => boardPanel.current?.focus()} onGoToSave={() => saveHeading.current?.focus()} />
         <GameSave game={{ level, board, history, overtime, copyAll, challenging, rehearsing, claimedDate }} onRestore={restoreGame} headingRef={saveHeading} onGoToDaily={() => dailyHeading.current?.focus()} />
-        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.26 · 2026.11.28</span></footer>
+        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.27 · 2026.11.29</span></footer>
       </div>
     </main>
   );
