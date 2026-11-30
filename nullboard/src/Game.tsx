@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import App from './App';
 import GameSave from './GameSave';
 import DailyChallenge from './DailyChallenge';
+import ArchiveContinuation from './ArchiveContinuation';
 import { dailyBoard, dailyChallengeUrl, sharedDailyDate } from './daily';
 import { GameSnapshot } from './gameSave';
 import { adjacentCell, copyAllRules, initialBoard, levels, overtimeBoard, SIZE, standardRules } from './game';
@@ -210,6 +211,7 @@ export default function Game() {
               <textarea id="game-receipt" aria-label="下班回执文案" readOnly rows={4} onFocus={event => event.currentTarget.select()}
                 value={`NullBoard · 下班回执\n${claimedDate} 全员抄送（UTC+8）｜${history.length} 步下班，最少 ${optimal} 步\n${dailyChallengeUrl(claimedDate)}`} />
             </details>}
+            {won && claimedDate && <ArchiveContinuation completedDate={claimedDate} bests={dailyBests} onStart={startDaily} />}
             {won && final && <fieldset className="game-difficulty"><legend>下一份工作量</legend><label><input type="radio" name="difficulty" checked={!challenging} onChange={() => setChallenging(false)} /> 轻松摸鱼 · 3–4 步</label><label><input type="radio" name="difficulty" checked={challenging} onChange={() => setChallenging(true)} /> 硬核加班 · 5–6 步</label><p>选择后抽题生效；不改变刚完成的棋盘。</p></fieldset>}
             {won && final && <button className="game-next" onClick={() => drawOvertime(false)}>{overtime && !copyAll ? '再抽一份临时待办' : '抽一份临时待办'} →</button>}
             {won && final && <button className="game-return" onClick={() => drawOvertime(true)}>{copyAll ? '再抽一份全员抄送' : '挑战全员抄送：整行整列翻转'} →</button>}
@@ -218,7 +220,7 @@ export default function Game() {
         </div>
         <DailyChallenge onStart={startDaily} headingRef={dailyHeading} onBackToBoard={() => boardPanel.current?.focus()} onGoToSave={() => saveHeading.current?.focus()} />
         <GameSave game={{ level, board, history, overtime, copyAll, challenging, rehearsing, claimedDate }} onRestore={restoreGame} headingRef={saveHeading} onGoToDaily={() => dailyHeading.current?.focus()} />
-        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.27 · 2026.11.29</span></footer>
+        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.28 · 2026.11.30</span></footer>
       </div>
     </main>
   );

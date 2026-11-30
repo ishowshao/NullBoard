@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { dailyDate, previousDailyDates } from './daily';
+import React, { useState } from 'react';
+import { previousDailyDates } from './daily';
+import { useDailyClock } from './useDailyClock';
 
 export default function DailyChallenge({ onStart, headingRef, onBackToBoard, onGoToSave }: {
   onStart: (date: string) => void;
@@ -7,24 +8,18 @@ export default function DailyChallenge({ onStart, headingRef, onBackToBoard, onG
   onBackToBoard?: () => void;
   onGoToSave?: () => void;
 }) {
-  const [date, setDate] = useState(dailyDate);
+  const [date, refreshDate] = useDailyClock();
   const [selected, setSelected] = useState('');
   const dates = previousDailyDates(date);
   const archiveDate = dates.includes(selected) ? selected : dates[0];
   const archiveIndex = dates.indexOf(archiveDate);
-  useEffect(() => {
-    const refresh = () => setDate(dailyDate());
-    const timer = window.setInterval(refresh, 30000);
-    window.addEventListener('focus', refresh);
-    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); };
-  }, []);
   return <section className="game-daily" aria-labelledby="daily-title">
     <div><h2 id="daily-title" ref={headingRef} tabIndex={-1}>今日派单 · {date}</h2>
       <p>全公司同一份难题：整行整列翻转，最少 6 步。每天 UTC+8 零点换题，无需先通关。</p>
       <p id="daily-warning">领取会重开当前局，可先在下方保存进度；跨天不会打断正在玩的棋盘。</p></div>
     {onGoToSave && <button className="daily-back" onClick={onGoToSave}>前往本机存档 ↓</button>}
     <button aria-describedby="daily-warning" onClick={() => {
-      const current = dailyDate(); setDate(current); onStart(current);
+      onStart(refreshDate());
     }}>领取今日全员抄送 →</button>
     {onBackToBoard && <button className="daily-back" onClick={onBackToBoard}>返回当前棋盘 ↑</button>}
     <div className="daily-archive">
