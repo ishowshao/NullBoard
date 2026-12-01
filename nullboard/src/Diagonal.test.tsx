@@ -1,0 +1,89 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import Game from './Game';
+import { dailyBoard, dailyDate } from './daily';
+import { diagonalBoard, diagonalRules } from './diagonal';
+import { copyAllRules } from './game';
+import { readSave, SAVE_KEY } from './gameSave';
+
+const cell = (i: number) => screen.getByRole('button', { name: new RegExp(`第${Math.floor(i / 4) + 1}行第${i % 4 + 1}列`) });
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const read = () => Array.from({ length: 16 }, (_, i) => cell(i).getAttribute('aria-pressed') === 'true');
+const empty = () => Array<boolean>(16).fill(false);
+const lit = (board: boolean[]) => board.flatMap((on, i) => on ? [i] : []);
+afterEach(() => window.localStorage.clear());
+
+test('full diagonals include the intersection once, have variable length, and preserve square parity', () => {
+  expect(lit(diagonalRules.toggle(empty(), 5))).toEqual([0, 2, 5, 8, 10, 15]);
+  expect(lit(diagonalRules.toggle(empty(), 0))).toEqual([0, 5, 10, 15]);
+  const changes = diagonalRules.toggle(empty(), 5);
+  expect(diagonalRules.toggle(changes, 5)).toEqual(empty());
+  expect(diagonalRules.solve(changes)).toHaveLength(1);
+  const impossible = empty();
+  impossible[0] = true;
+  expect(diagonalRules.solve(impossible)).toBeNull();
+});
+
+test('the generator draws exact shortest-distance difficulty bands and never repeats its previous board', () => {
+  for (const hard of [false, true]) {
+    const lengths = new Set<number>();
+    let previous: boolean[] | null = null;
+    for (let i = 0; i < 100; i++) {
+      const board: boolean[] = diagonalBoard(previous, hard, () => i / 100);
+      const moves = diagonalRules.solve(board)!;
+      lengths.add(moves.length);
+      expect(moves.reduce(diagonalRules.toggle, board)).toEqual(empty());
+      expect(board).not.toEqual(previous);
+      previous = board;
+    }
+    expect(Array.from(lengths).sort()).toEqual(hard ? [5, 6] : [3, 4]);
+    const fixed = diagonalBoard(null, hard, () => 0);
+    expect(diagonalBoard(fixed, hard, () => 0)).not.toEqual(fixed);
+  }
+});
+
+test('the diagonal bonus preserves the daily challenge and supports rehearsal, hint, history, save, and same-board restart', () => {
+  render(<Game />);
+  expect(screen.queryByRole('button', { name: /挑战斜向会签/ })).not.toBeInTheDocument();
+  click(/领取今日全员抄送/);
+  const day = dailyDate(), today = dailyBoard(day);
+  expect(read()).toEqual(today);
+  copyAllRules.solve(today)!.forEach(i => fireEvent.click(cell(i)));
+  click(/挑战斜向会签/);
+  const start = read(), moves = diagonalRules.solve(start)!;
+  expect(moves.length).toBeGreaterThanOrEqual(5);
+  expect(screen.getByText('番外 · 斜向会签')).toBeInTheDocument();
+  expect(screen.queryByText(/本局派单日期/)).not.toBeInTheDocument();
+  expect(cell(0)).toHaveFocus();
+  click('求助同事');
+  expect(cell(moves[0])).toHaveAccessibleName(/建议点击/);
+  click('演练模式');
+  fireEvent.click(cell(5));
+  expect(read()).toEqual(start);
+  const preview = Array.from({ length: 16 }, (_, i) => cell(i).getAttribute('aria-label')!.includes('演练后'));
+  expect(lit(preview)).toEqual([0, 2, 5, 8, 10, 15]);
+  click('执行这一步');
+  const changed = diagonalRules.toggle(start, 5);
+  expect(read()).toEqual(changed);
+  click('撤销'); expect(read()).toEqual(start);
+  click('重做'); expect(read()).toEqual(changed);
+  click('保存当前局');
+  expect(screen.getByText(/已有存档：斜向会签/)).toBeInTheDocument();
+  const raw = window.localStorage.getItem(SAVE_KEY)!;
+  expect(readSave(raw)?.diagonal).toBe(true);
+  expect(JSON.parse(raw).version).toBe(2);
+  expect(readSave(JSON.stringify({ ...JSON.parse(raw), version: 1 }))).toBeNull();
+  expect(readSave(JSON.stringify({ ...JSON.parse(raw), copyAll: true }))).toBeNull();
+  expect(readSave(JSON.stringify({ ...JSON.parse(raw), claimedDate: day }))).toBeNull();
+  click(/领取今日全员抄送/); expect(read()).toEqual(today);
+  click('读取存档（替换当前局）'); expect(read()).toEqual(changed);
+  click('重开本关'); expect(read()).toEqual(start);
+  click('演练模式');
+  moves.forEach(i => fireEvent.click(cell(i)));
+  expect(screen.getByText(/斜向会签已清空/)).toHaveFocus();
+  expect(screen.getByText(/完美摸鱼/)).toHaveTextContent(`${moves.length} 步`);
+  fireEvent.click(screen.getByRole('radio', { name: /轻松摸鱼/ }));
+  click(/再抽一份斜向会签/);
+  expect(read()).not.toEqual(start);
+  expect([3, 4]).toContain(diagonalRules.solve(read())!.length);
+});

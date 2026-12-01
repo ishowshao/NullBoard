@@ -1,6 +1,7 @@
 import { copyAllRules, initialBoard, levels, SIZE, standardRules } from './game';
 
 import { dailyBoard } from './daily';
+import { diagonalRules } from './diagonal';
 
 export const SAVE_KEY = 'nullboard.game-save.v1';
 export type GameSnapshot = {
@@ -9,6 +10,7 @@ export type GameSnapshot = {
   history: boolean[][];
   overtime: boolean[] | null;
   copyAll: boolean;
+  diagonal?: true;
   challenging: boolean;
   rehearsing: boolean;
   claimedDate?: string;
@@ -21,10 +23,12 @@ export function readSave(raw: string | null): GameSnapshot | null {
   if (!raw || raw.length > 2_000_000) return null;
   try {
     const value = JSON.parse(raw);
-    if (!value || value.version !== 1 || !Number.isInteger(value.level) || value.level < 0 || value.level >= levels.length ||
+    if (!value || (value.version !== 1 && value.version !== 2) || !Number.isInteger(value.level) || value.level < 0 || value.level >= levels.length ||
       !isBoard(value.board) || !Array.isArray(value.history) || value.history.length > 10000 || !value.history.every(isBoard) ||
       (value.overtime !== null && !isBoard(value.overtime)) ||
       typeof value.copyAll !== 'boolean' || typeof value.challenging !== 'boolean' || typeof value.rehearsing !== 'boolean') return null;
+    // Old releases must reject a new rule rather than silently restore it as classic.
+    if (value.version === 1 ? value.diagonal !== undefined : value.diagonal !== true || value.copyAll || !value.overtime) return null;
     const snapshot: GameSnapshot = value;
     if ((snapshot.overtime && snapshot.level !== levels.length - 1) || (snapshot.copyAll && !snapshot.overtime)) return null;
     const claimedDate = value.claimedDate;
@@ -34,7 +38,7 @@ export function readSave(raw: string | null): GameSnapshot | null {
       if (!Number.isFinite(utc.getTime()) || utc.toISOString().slice(0, 10) !== claimedDate ||
         !equal(snapshot.overtime, dailyBoard(claimedDate))) return null;
     }
-    const rules = snapshot.copyAll ? copyAllRules : standardRules;
+    const rules = snapshot.diagonal ? diagonalRules : snapshot.copyAll ? copyAllRules : standardRules;
     const start = snapshot.overtime ?? initialBoard(snapshot.level);
     if (!start.some(Boolean) || rules.solve(start) === null) return null;
     const chain = [...snapshot.history, snapshot.board];
@@ -46,12 +50,13 @@ export function readSave(raw: string | null): GameSnapshot | null {
     }
     return { level: snapshot.level, board: snapshot.board, history: snapshot.history, overtime: snapshot.overtime,
       copyAll: snapshot.copyAll, challenging: snapshot.challenging, rehearsing: snapshot.rehearsing,
+      ...(snapshot.diagonal ? { diagonal: true as const } : {}),
       ...(claimedDate === undefined ? {} : { claimedDate }) };
   } catch { return null; }
 }
 
 export function writeSave(snapshot: GameSnapshot): string {
-  const raw = JSON.stringify({ ...snapshot, version: 1 });
+  const raw = JSON.stringify({ ...snapshot, version: snapshot.diagonal ? 2 : 1 });
   if (!readSave(raw)) throw new Error('This game cannot be saved.');
   return raw;
 }

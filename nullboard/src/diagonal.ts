@@ -1,0 +1,47 @@
+import { SIZE } from './game';
+
+const cellCount = SIZE * SIZE;
+const masks = Array.from({ length: cellCount }, (_, origin) => {
+  let mask = 0;
+  for (let i = 0; i < cellCount; i++) {
+    if (Math.abs(Math.floor(i / SIZE) - Math.floor(origin / SIZE)) === Math.abs(i % SIZE - origin % SIZE)) mask |= 1 << i;
+  }
+  return mask;
+});
+const encode = (board: boolean[]) => board.reduce((mask, on, i) => on ? mask | (1 << i) : mask, 0);
+const decode = (mask: number) => masks.map((_, i) => Boolean(mask & (1 << i)));
+
+function buildSolutions() {
+  const result = new Map<number, number[]>([[0, []]]);
+  // Map iteration visits appended states in order, giving a breadth-first search.
+  // A flip is its own inverse, so a path from empty also solves the scrambled board.
+  result.forEach((path, board) => {
+    masks.forEach((mask, i) => {
+      const next = board ^ mask;
+      if (!result.has(next)) result.set(next, [...path, i]);
+    });
+  });
+  return result;
+}
+let solutions: ReturnType<typeof buildSolutions> | undefined;
+const table = () => solutions ??= buildSolutions();
+export const diagonalRules = {
+  toggle(board: boolean[], index: number): boolean[] {
+    const mask = masks[index];
+    return mask === undefined ? board : board.map((on, i) => (mask & (1 << i)) ? !on : on);
+  },
+  solve(board: boolean[]): number[] | null {
+    if (board.length !== cellCount) return null;
+    return table().get(encode(board))?.slice() ?? null;
+  },
+};
+
+export function diagonalBoard(previous: boolean[] | null, challenging: boolean, random = Math.random): boolean[] {
+  const previousMask = previous ? encode(previous) : -1;
+  const floor = challenging ? 5 : 3;
+  const eligible: number[] = [];
+  table().forEach((path, mask) => {
+    if (mask !== previousMask && path.length >= floor && path.length <= floor + 1) eligible.push(mask);
+  });
+  return decode(eligible[Math.floor(random() * eligible.length)]);
+}

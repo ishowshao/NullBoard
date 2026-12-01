@@ -62,7 +62,7 @@ export default function GameSave({ game, onRestore, headingRef, onGoToDaily }: {
     } catch { setMessage('删除失败，存档和当前游戏未改变。'); }
   }
   const snapshot = saved.snapshot;
-  const label = snapshot ? (snapshot.overtime ? (snapshot.copyAll ? '全员抄送' : '临时加班') : `第 ${snapshot.level + 1} 关 · ${levels[snapshot.level].name}`) : '';
+  const label = snapshot ? (snapshot.overtime ? (snapshot.diagonal ? '斜向会签' : snapshot.copyAll ? '全员抄送' : '临时加班') : `第 ${snapshot.level + 1} 关 · ${levels[snapshot.level].name}`) : '';
   return <section className="game-save" aria-label="本机存档">
     <h2 ref={headingRef} tabIndex={-1}>摸鱼留档处</h2>
     <p>仅点保存才会在此浏览器存一份进度，含棋盘与撤销记录。不上传、不自动保存；清理浏览器数据会丢失。读取会替换当前局。</p>
