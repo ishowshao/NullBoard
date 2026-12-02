@@ -16,6 +16,7 @@ function moveLabel(index: number) {
 export default function Game() {
   const cells = useRef<(HTMLButtonElement | null)[]>([]);
   const boardPanel = useRef<HTMLElement>(null);
+  const practicePanel = useRef<HTMLDetailsElement>(null);
   const dailyHeading = useRef<HTMLHeadingElement>(null);
   const saveHeading = useRef<HTMLHeadingElement>(null);
   const [museum, setMuseum] = useState(false);
@@ -132,11 +133,16 @@ export default function Game() {
     setClaimedDate(undefined);
     setLevel(next); setOvertime(null); setCopyAll(false); setDiagonal(false); resetBoard(initialBoard(next));
   }
-  function drawOvertime(mode: 'standard' | 'copy' | 'diagonal') {
-    const next = mode === 'diagonal' ? diagonalBoard(overtime, challenging)
-      : overtimeBoard(overtime, Math.random, mode === 'copy' ? copyAllRules : standardRules, challenging);
+  function drawOvertime(mode: 'standard' | 'copy' | 'diagonal', hard = challenging) {
+    const next = mode === 'diagonal' ? diagonalBoard(overtime, hard)
+      : overtimeBoard(overtime, Math.random, mode === 'copy' ? copyAllRules : standardRules, hard);
     setClaimedDate(undefined);
     setCopyAll(mode === 'copy'); setDiagonal(mode === 'diagonal'); setOvertime(next); resetBoard(next);
+  }
+  function startDiagonalPractice(hard: boolean) {
+    if (practicePanel.current) practicePanel.current.open = false;
+    setLevel(levels.length - 1); setChallenging(hard);
+    drawOvertime('diagonal', hard);
   }
   function restoreGame(saved: GameSnapshot) {
     setClaimedDate(saved.claimedDate);
@@ -155,6 +161,15 @@ export default function Game() {
           <h1 id="game-title">清空<span>待办局</span><i aria-hidden="true">∅</i></h1>
           <p className="game-subtitle">努力工作，直到所有工作都不存在。</p>
           <button className="game-daily-shortcut" onClick={() => dailyHeading.current?.focus()}>查看今日派单 · 6 步挑战 ↓</button>
+          <details ref={practicePanel} className="game-practice" aria-labelledby="practice-toggle">
+            <summary id="practice-toggle">斜向会签练习 · 无需通关</summary>
+            <p id="practice-warning">一次翻转两条完整斜线，交点只翻一次。抽题才会替换当前棋盘，不会覆盖本机存档。</p>
+            <div className="practice-actions">
+              <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(false)}>抽斜线练习 · 3–4 步</button>
+              <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(true)}>抽斜线挑战 · 5–6 步</button>
+              <button onClick={() => saveHeading.current?.focus()}>先去留档 ↓</button>
+            </div>
+          </details>
         </section>
         {sharedDate && <section className="game-daily" aria-labelledby="shared-daily-title">
           <div><h2 id="shared-daily-title">同题挑战 · {sharedDate}</h2>
@@ -225,7 +240,7 @@ export default function Game() {
         </div>
         <DailyChallenge onStart={startDaily} headingRef={dailyHeading} onBackToBoard={() => boardPanel.current?.focus()} onGoToSave={() => saveHeading.current?.focus()} />
         <GameSave game={{ level, board, history, overtime, copyAll, challenging, rehearsing, claimedDate, ...(diagonal ? { diagonal: true } : {}) }} onRestore={restoreGame} headingRef={saveHeading} onGoToDaily={() => dailyHeading.current?.focus()} />
-        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.29 · 2026.12.01</span></footer>
+        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.30 · 2026.12.02</span></footer>
       </div>
     </main>
   );

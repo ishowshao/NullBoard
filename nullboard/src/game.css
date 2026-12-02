@@ -65,3 +65,11 @@
 .rehearsal-distance:focus-within { outline: 2px solid #fff; outline-offset: 3px; border-radius: 2px; }
 
 .rehearsal-reference { display: block; margin-top: 6px; color: #d0dfd5; }
+
+.game-practice { margin-top: 10px; max-width: 620px; font-size: 13px; }
+.game-practice summary { min-height: 44px; padding: 12px 0; width: fit-content; cursor: pointer; color: #d9f780; }
+.game-practice[open] { margin-bottom: 14px; }
+.game-practice p { color: #bcc8bf; line-height: 1.8; margin: 2px 0 10px; }
+.practice-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.practice-actions button { min-height: 44px; padding: 8px 12px; border: 1px solid #849a54; border-radius: 8px; }
+.practice-actions button:hover { background: #304130; }

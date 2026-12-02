@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import Game from './Game';
 import { dailyBoard, dailyDate } from './daily';
 import { diagonalBoard, diagonalRules } from './diagonal';
@@ -86,4 +86,48 @@ test('the diagonal bonus preserves the daily challenge and supports rehearsal, h
   click(/再抽一份斜向会签/);
   expect(read()).not.toEqual(start);
   expect([3, 4]).toContain(diagonalRules.solve(read())!.length);
+});
+
+test('early diagonal practice warns before switching and preserves an existing save', () => {
+  render(<Game />);
+  fireEvent.click(cell(0));
+  const mainline = read();
+  click('保存当前局');
+  const originalSave = window.localStorage.getItem(SAVE_KEY);
+  const summary = screen.getByText('斜向会签练习 · 无需通关');
+  const panel = screen.getByLabelText('斜向会签练习 · 无需通关');
+  expect(panel).not.toHaveAttribute('open');
+  fireEvent.click(summary);
+  expect(panel).toHaveAttribute('open');
+  expect(read()).toEqual(mainline);
+  fireEvent.click(within(panel).getByRole('button', { name: /先去留档/ }));
+  expect(screen.getByRole('heading', { name: '摸鱼留档处' })).toHaveFocus();
+  expect(read()).toEqual(mainline);
+  expect(window.localStorage.getItem(SAVE_KEY)).toBe(originalSave);
+  click(/抽斜线练习/);
+  expect(panel).not.toHaveAttribute('open');
+  expect(cell(0)).toHaveFocus();
+  expect([3, 4]).toContain(diagonalRules.solve(read())!.length);
+  expect(window.localStorage.getItem(SAVE_KEY)).toBe(originalSave);
+  click('读取存档（替换当前局）');
+  expect(read()).toEqual(mainline);
+  expect(screen.getByRole('button', { name: '撤销' })).toBeEnabled();
+});
+
+test('hard practice can start straight from the first level and be saved as a bonus', () => {
+  render(<Game />);
+  fireEvent.click(screen.getByText('斜向会签练习 · 无需通关'));
+  click(/抽斜线挑战/);
+  const hard = read(), moves = diagonalRules.solve(hard)!;
+  expect([5, 6]).toContain(moves.length);
+  click('保存当前局');
+  expect(readSave(window.localStorage.getItem(SAVE_KEY))?.diagonal).toBe(true);
+  expect(readSave(window.localStorage.getItem(SAVE_KEY))?.challenging).toBe(true);
+  moves.forEach(i => fireEvent.click(cell(i)));
+  expect(screen.getByText(/斜向会签已清空/)).toHaveFocus();
+  click(/再抽一份斜向会签/);
+  expect(read()).not.toEqual(hard);
+  expect([5, 6]).toContain(diagonalRules.solve(read())!.length);
+  click(/重新入职/);
+  expect(screen.getByText(/第 1 \/ 5 关/)).toBeInTheDocument();
 });
