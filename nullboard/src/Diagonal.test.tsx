@@ -131,3 +131,41 @@ test('hard practice can start straight from the first level and be saved as a bo
   click(/重新入职/);
   expect(screen.getByText(/第 1 \/ 5 关/)).toBeInTheDocument();
 });
+
+test('leaving practice restores a dated board and its undo/redo, even after drawing another practice puzzle', () => {
+  render(<Game />);
+  click(/领取今日全员抄送/);
+  fireEvent.click(cell(0));
+  click('保存当前局');
+  const raw = window.localStorage.getItem(SAVE_KEY);
+  const previous = read();
+  fireEvent.click(cell(5));
+  const afterTwoMoves = read();
+  click('撤销');
+  const summary = () => fireEvent.click(screen.getByText('斜向会签练习 · 无需通关'));
+  summary();
+  click(/抽斜线练习/);
+  fireEvent.click(cell(2));
+  summary();
+  click(/抽斜线挑战/);
+  click('结束练习，返回原棋盘');
+  expect(read()).toEqual(previous);
+  expect(cell(0)).toHaveFocus();
+  expect(screen.getByText(/本局派单日期/)).toHaveTextContent(dailyDate());
+  expect(screen.queryByRole('button', { name: '结束练习，返回原棋盘' })).not.toBeInTheDocument();
+  click('重做');
+  expect(read()).toEqual(afterTwoMoves);
+  click('撤销');
+  expect(read()).toEqual(previous);
+  expect(window.localStorage.getItem(SAVE_KEY)).toBe(raw);
+});
+
+test('explicitly claiming a daily puzzle abandons the practice return point', () => {
+  render(<Game />);
+  fireEvent.click(screen.getByText('斜向会签练习 · 无需通关'));
+  click(/抽斜线练习/);
+  expect(screen.getByRole('button', { name: '结束练习，返回原棋盘' })).toBeInTheDocument();
+  click(/领取今日全员抄送/);
+  expect(screen.queryByRole('button', { name: '结束练习，返回原棋盘' })).not.toBeInTheDocument();
+  expect(read()).toEqual(dailyBoard(dailyDate()));
+});

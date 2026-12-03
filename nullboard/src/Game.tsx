@@ -39,6 +39,7 @@ export default function Game() {
   const [showDistance, setShowDistance] = useState(false);
   const [preview, setPreview] = useState<number | null>(null);
   const [referenceMove, setReferenceMove] = useState<number | null>(null);
+  const [practiceReturn, setPracticeReturn] = useState<{ game: GameSnapshot; future: boolean[][]; showDistance: boolean } | null>(null);
   const focusBoard = useRef(false);
   const result = useRef<HTMLDivElement | null>(null);
   const focusResult = useRef(false);
@@ -59,6 +60,7 @@ export default function Game() {
   const nextDistance = showDistance && previewBoard ? rules.solve(previewBoard)?.length : undefined;
   const referenceBoard = referenceMove === null ? null : rules.toggle(board, referenceMove);
   const referenceDistance = showDistance && referenceBoard ? rules.solve(referenceBoard)?.length : undefined;
+  const currentGame: GameSnapshot = { level, board, history, overtime, copyAll, challenging, rehearsing, claimedDate, ...(diagonal ? { diagonal: true } : {}) };
   const dailyBest = claimedDate ? dailyBests[claimedDate] : undefined;
   useEffect(() => {
     if (museum) {
@@ -71,7 +73,7 @@ export default function Game() {
   useEffect(() => {
     if (focusBoard.current) { cells.current[0]?.focus(); focusBoard.current = false; }
     if (focusResult.current) { result.current?.focus(); focusResult.current = false; }
-  }, [board]);
+  }, [board, practiceReturn]);
   useLayoutEffect(() => {
     const handoff = historyFocus.current;
     historyFocus.current = null;
@@ -100,6 +102,7 @@ export default function Game() {
     setBoard(nextBoard); setHistory([]); setFuture([]); setHint(null); clearRehearsal(); focusBoard.current = true;
   }
   function startDaily(date: string) {
+    setPracticeReturn(null);
     const next = dailyBoard(date);
     setClaimedDate(date);
     setLevel(levels.length - 1); setCopyAll(true); setDiagonal(false); setChallenging(true);
@@ -130,23 +133,32 @@ export default function Game() {
     setHint(null); clearRehearsal(); focusResult.current = clearsBoard;
   }
   function restart(next = level) {
+    setPracticeReturn(null);
     setClaimedDate(undefined);
     setLevel(next); setOvertime(null); setCopyAll(false); setDiagonal(false); resetBoard(initialBoard(next));
   }
   function drawOvertime(mode: 'standard' | 'copy' | 'diagonal', hard = challenging) {
+    if (mode !== 'diagonal') setPracticeReturn(null);
     const next = mode === 'diagonal' ? diagonalBoard(overtime, hard)
       : overtimeBoard(overtime, Math.random, mode === 'copy' ? copyAllRules : standardRules, hard);
     setClaimedDate(undefined);
     setCopyAll(mode === 'copy'); setDiagonal(mode === 'diagonal'); setOvertime(next); resetBoard(next);
   }
   function startDiagonalPractice(hard: boolean) {
+    if (!practiceReturn) setPracticeReturn({ game: currentGame, future, showDistance });
     if (practicePanel.current) practicePanel.current.open = false;
     setLevel(levels.length - 1); setChallenging(hard);
     drawOvertime('diagonal', hard);
   }
-  function restoreGame(saved: GameSnapshot) {
+  function exitDiagonalPractice() {
+    if (!practiceReturn) return;
+    restoreGame(practiceReturn.game, practiceReturn.future);
+    setShowDistance(practiceReturn.showDistance);
+  }
+  function restoreGame(saved: GameSnapshot, redoHistory: boolean[][] = []) {
+    setPracticeReturn(null);
     setClaimedDate(saved.claimedDate);
-    setFuture([]); setLevel(saved.level); setBoard(saved.board); setHistory(saved.history); setOvertime(saved.overtime);
+    setFuture(redoHistory); setLevel(saved.level); setBoard(saved.board); setHistory(saved.history); setOvertime(saved.overtime);
     setCopyAll(saved.copyAll); setDiagonal(saved.diagonal === true); setChallenging(saved.challenging); setRehearsing(saved.rehearsing);
     setHint(null); clearRehearsal();
     focusResult.current = !saved.board.some(Boolean); focusBoard.current = !focusResult.current;
@@ -163,7 +175,7 @@ export default function Game() {
           <button className="game-daily-shortcut" onClick={() => dailyHeading.current?.focus()}>查看今日派单 · 6 步挑战 ↓</button>
           <details ref={practicePanel} className="game-practice" aria-labelledby="practice-toggle">
             <summary id="practice-toggle">斜向会签练习 · 无需通关</summary>
-            <p id="practice-warning">一次翻转两条完整斜线，交点只翻一次。抽题才会替换当前棋盘，不会覆盖本机存档。</p>
+            <p id="practice-warning">一次翻转两条完整斜线，交点只翻一次。可随时结束练习、回到原棋盘；刷新会清除这个返回点，不会覆盖本机存档。</p>
             <div className="practice-actions">
               <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(false)}>抽斜线练习 · 3–4 步</button>
               <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(true)}>抽斜线挑战 · 5–6 步</button>
@@ -195,6 +207,7 @@ export default function Game() {
               <button disabled={won} onClick={() => { setHint(rules.solve(board)?.[0] ?? null); setPreview(null); }}>求助同事</button>
               <button onClick={() => resetBoard((overtime ?? initialBoard(level)).slice())}>重开本关</button>
             </div>
+            {practiceReturn && <button className="game-return" onClick={exitDiagonalPractice}>结束练习，返回原棋盘</button>}
             <p className="hint-message" role="status">{hint !== null ? `同事建议：点击第 ${Math.floor(hint / SIZE) + 1} 行第 ${hint % SIZE + 1} 列。` : '卡住了？可以请同事指点一步。'}</p>
             {hint !== null && <button className="hint-preview" onClick={() => {
               focusHintPreview.current = true;
@@ -239,8 +252,8 @@ export default function Game() {
           </aside>
         </div>
         <DailyChallenge onStart={startDaily} headingRef={dailyHeading} onBackToBoard={() => boardPanel.current?.focus()} onGoToSave={() => saveHeading.current?.focus()} />
-        <GameSave game={{ level, board, history, overtime, copyAll, challenging, rehearsing, claimedDate, ...(diagonal ? { diagonal: true } : {}) }} onRestore={restoreGame} headingRef={saveHeading} onGoToDaily={() => dailyHeading.current?.focus()} />
-        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.30 · 2026.12.02</span></footer>
+        <GameSave game={currentGame} onRestore={saved => restoreGame(saved)} headingRef={saveHeading} onGoToDaily={() => dailyHeading.current?.focus()} />
+        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.31 · 2026.12.03</span></footer>
       </div>
     </main>
   );
