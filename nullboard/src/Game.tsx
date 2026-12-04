@@ -13,6 +13,14 @@ function moveLabel(index: number) {
   return `第 ${Math.floor(index / SIZE) + 1} 行第 ${index % SIZE + 1} 列`;
 }
 
+type PracticeReturnPoint = {
+  game: GameSnapshot;
+  future: boolean[][];
+  showDistance: boolean;
+  preview: number | null;
+  referenceMove: number | null;
+};
+
 export default function Game() {
   const cells = useRef<(HTMLButtonElement | null)[]>([]);
   const boardPanel = useRef<HTMLElement>(null);
@@ -39,7 +47,7 @@ export default function Game() {
   const [showDistance, setShowDistance] = useState(false);
   const [preview, setPreview] = useState<number | null>(null);
   const [referenceMove, setReferenceMove] = useState<number | null>(null);
-  const [practiceReturn, setPracticeReturn] = useState<{ game: GameSnapshot; future: boolean[][]; showDistance: boolean } | null>(null);
+  const [practiceReturn, setPracticeReturn] = useState<PracticeReturnPoint | null>(null);
   const focusBoard = useRef(false);
   const result = useRef<HTMLDivElement | null>(null);
   const focusResult = useRef(false);
@@ -145,7 +153,7 @@ export default function Game() {
     setCopyAll(mode === 'copy'); setDiagonal(mode === 'diagonal'); setOvertime(next); resetBoard(next);
   }
   function startDiagonalPractice(hard: boolean) {
-    if (!practiceReturn) setPracticeReturn({ game: currentGame, future, showDistance });
+    if (!practiceReturn) setPracticeReturn({ game: currentGame, future, showDistance, preview, referenceMove });
     if (practicePanel.current) practicePanel.current.open = false;
     setLevel(levels.length - 1); setChallenging(hard);
     drawOvertime('diagonal', hard);
@@ -154,6 +162,8 @@ export default function Game() {
     if (!practiceReturn) return;
     restoreGame(practiceReturn.game, practiceReturn.future);
     setShowDistance(practiceReturn.showDistance);
+    setPreview(practiceReturn.preview);
+    setReferenceMove(practiceReturn.referenceMove);
   }
   function restoreGame(saved: GameSnapshot, redoHistory: boolean[][] = []) {
     setPracticeReturn(null);
@@ -175,7 +185,7 @@ export default function Game() {
           <button className="game-daily-shortcut" onClick={() => dailyHeading.current?.focus()}>查看今日派单 · 6 步挑战 ↓</button>
           <details ref={practicePanel} className="game-practice" aria-labelledby="practice-toggle">
             <summary id="practice-toggle">斜向会签练习 · 无需通关</summary>
-            <p id="practice-warning">一次翻转两条完整斜线，交点只翻一次。可随时结束练习、回到原棋盘；刷新会清除这个返回点，不会覆盖本机存档。</p>
+            <p id="practice-warning">一次翻转两条完整斜线，交点只翻一次。可随时回到原棋盘，继续比较刚才的两步；刷新会清除返回点，不会覆盖本机存档。</p>
             <div className="practice-actions">
               <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(false)}>抽斜线练习 · 3–4 步</button>
               <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(true)}>抽斜线挑战 · 5–6 步</button>
@@ -253,7 +263,7 @@ export default function Game() {
         </div>
         <DailyChallenge onStart={startDaily} headingRef={dailyHeading} onBackToBoard={() => boardPanel.current?.focus()} onGoToSave={() => saveHeading.current?.focus()} />
         <GameSave game={currentGame} onRestore={saved => restoreGame(saved)} headingRef={saveHeading} onGoToDaily={() => dailyHeading.current?.focus()} />
-        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.31 · 2026.12.03</span></footer>
+        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.32 · 2026.12.04</span></footer>
       </div>
     </main>
   );

@@ -169,3 +169,60 @@ test('explicitly claiming a daily puzzle abandons the practice return point', ()
   expect(screen.queryByRole('button', { name: '结束练习，返回原棋盘' })).not.toBeInTheDocument();
   expect(read()).toEqual(dailyBoard(dailyDate()));
 });
+
+test('returning from diagonal practice restores both rehearsal candidates without playing either', () => {
+  render(<Game />);
+  click(/领取今日全员抄送/);
+  fireEvent.click(cell(0));
+  const afterMove = read();
+  click('撤销');
+  const original = read();
+  click('保存当前局');
+  const saved = window.localStorage.getItem(SAVE_KEY);
+  click('演练模式');
+  fireEvent.click(screen.getByRole('checkbox', { name: '显示最少还要几步' }));
+  fireEvent.click(cell(0));
+  click('记为对照步');
+  fireEvent.click(cell(5));
+  const rehearsal = screen.getByText(/演练第 2 行第 2 列/).textContent;
+  expect(rehearsal).toMatch(/最少还需.*对照步（第 1 行第 1 列）/);
+  expect(cell(5)).toHaveAccessibleName(/演练起点/);
+  fireEvent.click(screen.getByText('斜向会签练习 · 无需通关'));
+  click(/抽斜线练习/);
+  fireEvent.click(cell(3));
+  click('记为对照步');
+  fireEvent.click(cell(12));
+  fireEvent.click(screen.getByRole('checkbox', { name: '显示最少还要几步' }));
+  click('结束练习，返回原棋盘');
+  expect(screen.getByText(/演练第 2 行第 2 列/)).toHaveTextContent(rehearsal!);
+  expect(cell(5)).toHaveAccessibleName(/演练起点/);
+  expect(read()).toEqual(original);
+  expect(screen.getByRole('button', { name: '撤销' })).toBeDisabled();
+  expect(window.localStorage.getItem(SAVE_KEY)).toBe(saved);
+  click('重做');
+  expect(read()).toEqual(afterMove);
+  expect(screen.queryByText(/对照步（/)).not.toBeInTheDocument();
+});
+
+test('manual restore and daily claim never retrieve a suspended rehearsal comparison', () => {
+  render(<Game />);
+  const takePractice = () => {
+    fireEvent.click(cell(0));
+    click('记为对照步');
+    fireEvent.click(cell(5));
+    fireEvent.click(screen.getByText('斜向会签练习 · 无需通关'));
+    click(/抽斜线练习/);
+  };
+  click('演练模式');
+  click('保存当前局');
+  takePractice();
+  click('读取存档（替换当前局）');
+  expect(screen.queryByText(/对照步（/)).not.toBeInTheDocument();
+  expect(cell(5)).not.toHaveAccessibleName(/演练起点/);
+  expect(screen.queryByRole('button', { name: '结束练习，返回原棋盘' })).not.toBeInTheDocument();
+  takePractice();
+  click(/领取今日全员抄送/);
+  expect(screen.queryByText(/对照步（/)).not.toBeInTheDocument();
+  expect(cell(5)).not.toHaveAccessibleName(/演练起点/);
+  expect(screen.queryByRole('button', { name: '结束练习，返回原棋盘' })).not.toBeInTheDocument();
+});
