@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import Game from './Game';
 import { dailyBoard, dailyDate } from './daily';
-import { diagonalBoard, diagonalRules } from './diagonal';
+import { diagonalBoard, diagonalRules, stampBoard } from './diagonal';
 import { copyAllRules } from './game';
 import { readSave, SAVE_KEY } from './gameSave';
 
@@ -34,6 +34,7 @@ test('the generator draws exact shortest-distance difficulty bands and never rep
       lengths.add(moves.length);
       expect(moves.reduce(diagonalRules.toggle, board)).toEqual(empty());
       expect(board).not.toEqual(previous);
+      expect(board).not.toEqual(stampBoard());
       previous = board;
     }
     expect(Array.from(lengths).sort()).toEqual(hard ? [5, 6] : [3, 4]);
@@ -225,4 +226,54 @@ test('manual restore and daily claim never retrieve a suspended rehearsal compar
   expect(screen.queryByText(/对照步（/)).not.toBeInTheDocument();
   expect(cell(5)).not.toHaveAccessibleName(/演练起点/);
   expect(screen.queryByRole('button', { name: '结束练习，返回原棋盘' })).not.toBeInTheDocument();
+});
+
+test('the fixed stamp challenge is an exact four-step puzzle and returning does not overwrite the saved original', () => {
+  render(<Game />);
+  fireEvent.click(cell(0));
+  const original = read();
+  click('保存当前局');
+  const raw = window.localStorage.getItem(SAVE_KEY);
+  const open = () => fireEvent.click(screen.getByText('斜向会签练习 · 无需通关'));
+  open();
+  expect(read()).toEqual(original);
+  click('公章作废 · 固定 4 步题');
+  const stamp = read();
+  expect(lit(stamp)).toEqual([1, 2, 4, 7, 8, 11, 13, 14]);
+  expect(screen.getByText('番外 · 公章作废')).toBeInTheDocument();
+  expect(cell(0)).toHaveFocus();
+  const moves = diagonalRules.solve(stamp)!;
+  expect(moves).toHaveLength(4);
+  click('求助同事');
+  expect(cell(moves[0])).toHaveAccessibleName(/建议点击/);
+  fireEvent.click(cell(moves[0]));
+  click('重开本关');
+  expect(read()).toEqual(stamp);
+  moves.forEach(i => fireEvent.click(cell(i)));
+  expect(screen.getByText(/公章作废已清空/)).toHaveFocus();
+  expect(screen.getByText(/完美摸鱼：4 步/)).toBeInTheDocument();
+  click('结束练习，返回原棋盘');
+  expect(read()).toEqual(original);
+  expect(screen.getByRole('button', { name: '撤销' })).toBeEnabled();
+  expect(window.localStorage.getItem(SAVE_KEY)).toBe(raw);
+  open();
+  click('公章作废 · 固定 4 步题');
+  expect(read()).toEqual(stamp);
+});
+
+test('a manually saved stamp challenge reloads without changing the save format', () => {
+  render(<Game />);
+  fireEvent.click(screen.getByText('斜向会签练习 · 无需通关'));
+  click('公章作废 · 固定 4 步题');
+  fireEvent.click(cell(6));
+  const played = read();
+  click('保存当前局');
+  expect(screen.getByText(/已有存档：公章作废，已操作 1 次/)).toBeInTheDocument();
+  expect(JSON.parse(window.localStorage.getItem(SAVE_KEY)!).version).toBe(2);
+  click(/重新入职/);
+  click('读取存档（替换当前局）');
+  expect(read()).toEqual(played);
+  expect(screen.getByText('番外 · 公章作废')).toBeInTheDocument();
+  click('撤销');
+  expect(read()).toEqual(stampBoard());
 });

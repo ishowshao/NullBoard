@@ -6,7 +6,7 @@ import ArchiveContinuation from './ArchiveContinuation';
 import { dailyBoard, dailyChallengeUrl, sharedDailyDate } from './daily';
 import { GameSnapshot } from './gameSave';
 import { adjacentCell, copyAllRules, initialBoard, levels, overtimeBoard, SIZE, standardRules } from './game';
-import { diagonalBoard, diagonalRules } from './diagonal';
+import { diagonalBoard, diagonalRules, isStampBoard, stampBoard } from './diagonal';
 import './game.css';
 
 function moveLabel(index: number) {
@@ -60,7 +60,8 @@ export default function Game() {
   const won = remaining === 0;
   const final = level === levels.length - 1;
   const rules = diagonal ? diagonalRules : copyAll ? copyAllRules : standardRules;
-  const bonusName = diagonal ? '斜向会签' : copyAll ? '全员抄送' : '临时加班';
+  const stamp = diagonal && overtime !== null && isStampBoard(overtime);
+  const bonusName = stamp ? '公章作废' : diagonal ? '斜向会签' : copyAll ? '全员抄送' : '临时加班';
   const influence = diagonal ? '穿过它的两条斜线（交点只翻一次）' : copyAll ? '整行和整列（交点只翻一次）' : '它和上下左右的格子';
   const optimal = rules.solve(overtime ?? initialBoard(level))?.length;
   const previewBoard = preview === null ? null : rules.toggle(board, preview);
@@ -149,14 +150,18 @@ export default function Game() {
     if (mode !== 'diagonal') setPracticeReturn(null);
     const next = mode === 'diagonal' ? diagonalBoard(overtime, hard)
       : overtimeBoard(overtime, Math.random, mode === 'copy' ? copyAllRules : standardRules, hard);
+    loadOvertime(mode, next);
+  }
+  function loadOvertime(mode: 'standard' | 'copy' | 'diagonal', next: boolean[]) {
     setClaimedDate(undefined);
     setCopyAll(mode === 'copy'); setDiagonal(mode === 'diagonal'); setOvertime(next); resetBoard(next);
   }
-  function startDiagonalPractice(hard: boolean) {
+  function startDiagonalPractice(hard: boolean, fixedBoard?: boolean[]) {
     if (!practiceReturn) setPracticeReturn({ game: currentGame, future, showDistance, preview, referenceMove });
     if (practicePanel.current) practicePanel.current.open = false;
     setLevel(levels.length - 1); setChallenging(hard);
-    drawOvertime('diagonal', hard);
+    if (fixedBoard) loadOvertime('diagonal', fixedBoard);
+    else drawOvertime('diagonal', hard);
   }
   function exitDiagonalPractice() {
     if (!practiceReturn) return;
@@ -189,6 +194,7 @@ export default function Game() {
             <div className="practice-actions">
               <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(false)}>抽斜线练习 · 3–4 步</button>
               <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(true)}>抽斜线挑战 · 5–6 步</button>
+              <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(false, stampBoard())}>公章作废 · 固定 4 步题</button>
               <button onClick={() => saveHeading.current?.focus()}>先去留档 ↓</button>
             </div>
           </details>
@@ -242,7 +248,7 @@ export default function Game() {
           </section>
           <aside className="game-notes">
             <div className="game-stamp" aria-hidden="true">{won ? '准予下班' : '正在假装忙碌'}</div>
-            <h2>今日工作指示</h2><p>{overtime ? (diagonal ? `这份申请不走直线。两条斜线会签，翻转格数随位置而变。每份都可解，最少 ${(optimal ?? 0) >= 5 ? '5–6' : '3–4'} 步。` : copyAll ? `回复一人，抄送全行全列。七个同事一起忙，也能一起消失。规则已改变，每份都可解，最少 ${claimedDate && optimal !== undefined ? optimal : (optimal ?? 0) >= 5 ? '5–6' : '3–4'} 步。` : `本来可以下班了。你自愿抽了一份随机待办，办公室对此深表遗憾。每份都可解，最少 ${(optimal ?? 0) >= 5 ? '5–6' : '3–4'} 步。`) : levels[level].memo}</p>
+            <h2>今日工作指示</h2><p>{stamp ? '这枚章盖得太正，现以四步撤销。用斜向会签清空这圈待办，最少 4 步。' : overtime ? (diagonal ? `这份申请不走直线。两条斜线会签，翻转格数随位置而变。每份都可解，最少 ${(optimal ?? 0) >= 5 ? '5–6' : '3–4'} 步。` : copyAll ? `回复一人，抄送全行全列。七个同事一起忙，也能一起消失。规则已改变，每份都可解，最少 ${claimedDate && optimal !== undefined ? optimal : (optimal ?? 0) >= 5 ? '5–6' : '3–4'} 步。` : `本来可以下班了。你自愿抽了一份随机待办，办公室对此深表遗憾。每份都可解，最少 ${(optimal ?? 0) >= 5 ? '5–6' : '3–4'} 步。`) : levels[level].memo}</p>
             <ul><li>亮格是待办，暗格是虚无。</li><li>{diagonal ? '空格也能点，隔着格子的斜线同事也受影响。' : copyAll ? '空格也能点，一次翻转七格。' : '空格也能点，邻居也会变。'}</li><li>无倒计时，可无限撤销。</li></ul>
             <div ref={result} tabIndex={-1} className="game-result" role="status" aria-atomic="true">{won ? (overtime ? `${diagonal || copyAll ? bonusName : '临时待办'}已清空！${history.length} 次操作后，你再次获得了下班资格。` : final ? `全部 ${levels.length} 关通关！你用 ${history.length} 次操作完成最后一关。获封「首席虚无官」。` : `本关已清空！你用 ${history.length} 次操作，成功创造了零价值。`) : `还有 ${remaining} 项待办。真实产出：始终为 0。`}</div>
             {won && optimal !== undefined && <p className="game-score" role="status">{history.length === optimal ? `完美摸鱼：${optimal} 步，已达到本关最少步数！` : `本关最少 ${optimal} 步，你用了 ${history.length} 步。重开试试更快下班？`} 提示可用，撤销不计入步数。</p>}
@@ -263,7 +269,7 @@ export default function Game() {
         </div>
         <DailyChallenge onStart={startDaily} headingRef={dailyHeading} onBackToBoard={() => boardPanel.current?.focus()} onGoToSave={() => saveHeading.current?.focus()} />
         <GameSave game={currentGame} onRestore={saved => restoreGame(saved)} headingRef={saveHeading} onGoToDaily={() => dailyHeading.current?.focus()} />
-        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.32 · 2026.12.04</span></footer>
+        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.33 · 2026.12.05</span></footer>
       </div>
     </main>
   );

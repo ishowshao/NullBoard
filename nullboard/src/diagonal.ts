@@ -1,6 +1,8 @@
 import { SIZE } from './game';
 
 const cellCount = SIZE * SIZE;
+// The fixed board looks like the rim of a stamp. Reserve it for the named challenge.
+const stampMask = 0b0110100110010110;
 const masks = Array.from({ length: cellCount }, (_, origin) => {
   let mask = 0;
   for (let i = 0; i < cellCount; i++) {
@@ -36,12 +38,15 @@ export const diagonalRules = {
   },
 };
 
+export const stampBoard = () => decode(stampMask);
+export const isStampBoard = (board: boolean[]) => encode(board) === stampMask;
+
 export function diagonalBoard(previous: boolean[] | null, challenging: boolean, random = Math.random): boolean[] {
   const previousMask = previous ? encode(previous) : -1;
   const floor = challenging ? 5 : 3;
   const eligible: number[] = [];
   table().forEach((path, mask) => {
-    if (mask !== previousMask && path.length >= floor && path.length <= floor + 1) eligible.push(mask);
+    if (mask !== previousMask && mask !== stampMask && path.length >= floor && path.length <= floor + 1) eligible.push(mask);
   });
   return decode(eligible[Math.floor(random() * eligible.length)]);
 }
