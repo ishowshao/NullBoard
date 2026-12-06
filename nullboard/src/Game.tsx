@@ -7,6 +7,7 @@ import { dailyBoard, dailyChallengeUrl, sharedDailyDate } from './daily';
 import { GameSnapshot } from './gameSave';
 import { adjacentCell, copyAllRules, initialBoard, levels, overtimeBoard, SIZE, standardRules } from './game';
 import { diagonalBoard, diagonalRules, isStampBoard, stampBoard } from './diagonal';
+import { isStampInvitation, stampChallengeUrl } from './stampShare';
 import './game.css';
 
 function moveLabel(index: number) {
@@ -43,6 +44,8 @@ export default function Game() {
   const [claimedDate, setClaimedDate] = useState<string>();
   const [dailyBests, setDailyBests] = useState<Record<string, number>>({});
   const [sharedDate, setSharedDate] = useState(() => sharedDailyDate(window.location.search));
+  const [stampInvitation, setStampInvitation] = useState(() =>
+    !sharedDate && isStampInvitation(window.location.search));
   const [rehearsing, setRehearsing] = useState(false);
   const [showDistance, setShowDistance] = useState(false);
   const [preview, setPreview] = useState<number | null>(null);
@@ -206,6 +209,13 @@ export default function Game() {
             startDaily(sharedDate); setSharedDate(undefined);
           }}>领取同一份待办 →</button>
         </section>}
+        {stampInvitation && <section className="game-daily" aria-labelledby="shared-stamp-title">
+          <div><h2 id="shared-stamp-title">同题挑战 · 公章作废</h2>
+            <p id="shared-stamp-warning">用斜向会签消掉印章形的待办，最少 4 步。开始后可返回原棋盘，不覆盖本机存档。</p></div>
+          <button aria-describedby="shared-stamp-warning" onClick={() => {
+            startDiagonalPractice(false, stampBoard()); setStampInvitation(false);
+          }}>开始公章作废 →</button>
+        </section>}
         <div className="game-layout">
           <section ref={boardPanel} tabIndex={-1} className="game-board-panel" aria-label="待办棋盘">
             <div className="game-board-top"><span>{overtime ? `番外 · ${bonusName}` : `第 ${level + 1} / ${levels.length} 关 · ${levels[level].name}`}</span><span>剩余 <strong>{remaining}</strong></span></div>
@@ -259,6 +269,12 @@ export default function Game() {
               <textarea id="game-receipt" aria-label="下班回执文案" readOnly rows={4} onFocus={event => event.currentTarget.select()}
                 value={`NullBoard · 下班回执\n${claimedDate} 全员抄送（UTC+8）｜${history.length} 步下班，最少 ${optimal} 步\n${dailyChallengeUrl(claimedDate)}`} />
             </details>}
+            {won && stamp && optimal !== undefined && <details className="game-receipt">
+              <summary>分享作废回执</summary>
+              <label htmlFor="stamp-receipt">点按或 Tab 选中文字，再手动复制；不会自动发布。</label>
+              <textarea id="stamp-receipt" readOnly rows={4} onFocus={event => event.currentTarget.select()}
+                value={`NullBoard · 公章作废\n我用了 ${history.length} 步，最少 ${optimal} 步。轮到你让它作废了。\n${stampChallengeUrl}`} />
+            </details>}
             {won && claimedDate && <ArchiveContinuation completedDate={claimedDate} bests={dailyBests} onStart={startDaily} />}
             {won && final && <fieldset className="game-difficulty"><legend>下一份工作量</legend><label><input type="radio" name="difficulty" checked={!challenging} onChange={() => setChallenging(false)} /> 轻松摸鱼 · 3–4 步</label><label><input type="radio" name="difficulty" checked={challenging} onChange={() => setChallenging(true)} /> 硬核加班 · 5–6 步</label><p>选择后抽题生效；不改变刚完成的棋盘。</p></fieldset>}
             {won && final && <button className="game-next" onClick={() => drawOvertime('standard')}>{overtime && !copyAll && !diagonal ? '再抽一份临时待办' : '抽一份临时待办'} →</button>}
@@ -269,7 +285,7 @@ export default function Game() {
         </div>
         <DailyChallenge onStart={startDaily} headingRef={dailyHeading} onBackToBoard={() => boardPanel.current?.focus()} onGoToSave={() => saveHeading.current?.focus()} />
         <GameSave game={currentGame} onRestore={saved => restoreGame(saved)} headingRef={saveHeading} onGoToDaily={() => dailyHeading.current?.focus()} />
-        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.33 · 2026.12.05</span></footer>
+        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.34 · 2026.12.06</span></footer>
       </div>
     </main>
   );
