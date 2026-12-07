@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import Game from './Game';
 import { dailyBoard, dailyDate } from './daily';
-import { diagonalBoard, diagonalRules, stampBoard } from './diagonal';
+import { auditBoard, diagonalBoard, diagonalRules, stampBoard } from './diagonal';
 import { copyAllRules } from './game';
 import { readSave, SAVE_KEY } from './gameSave';
 
@@ -35,6 +35,7 @@ test('the generator draws exact shortest-distance difficulty bands and never rep
       expect(moves.reduce(diagonalRules.toggle, board)).toEqual(empty());
       expect(board).not.toEqual(previous);
       expect(board).not.toEqual(stampBoard());
+      expect(board).not.toEqual(auditBoard());
       previous = board;
     }
     expect(Array.from(lengths).sort()).toEqual(hard ? [5, 6] : [3, 4]);
@@ -276,4 +277,42 @@ test('a manually saved stamp challenge reloads without changing the save format'
   expect(screen.getByText('番外 · 公章作废')).toBeInTheDocument();
   click('撤销');
   expect(read()).toEqual(stampBoard());
+});
+
+test('full audit has a six-move optimum and does not repeat in hard draws', () => {
+  const start = auditBoard();
+  const answer = [0, 1, 5, 6, 10, 11];
+  expect(start).toEqual(Array(16).fill(true));
+  expect(answer.reduce(diagonalRules.toggle, start)).toEqual(empty());
+  expect(diagonalRules.solve(start)).toHaveLength(6);
+  const every = new Set(Array.from({ length: 2048 }, (_, i) =>
+    diagonalBoard(null, true, () => i / 2048).join(',')));
+  expect(every.has(start.join(','))).toBe(false);
+});
+
+test('full audit is opt-in, has a free strategy clue, and preserves the previous board and stored game', () => {
+  render(<Game />);
+  fireEvent.click(cell(0));
+  const original = read();
+  click('保存当前局');
+  const saved = window.localStorage.getItem(SAVE_KEY);
+  fireEvent.click(screen.getByText(/斜向会签练习 · 无需通关/));
+  expect(read()).toEqual(original);
+  click('全局审计 · 固定 6 步题');
+  expect(read()).toEqual(auditBoard());
+  expect(screen.getByText('番外 · 全局审计')).toBeInTheDocument();
+  expect(cell(0)).toHaveFocus();
+  const clue = screen.getByText('审计思路提示');
+  fireEvent.click(clue);
+  expect(read()).toEqual(auditBoard());
+  fireEvent.click(cell(0));
+  click('重开本关');
+  expect(read()).toEqual(auditBoard());
+  [0, 1, 5, 6, 10, 11].forEach(i => fireEvent.click(cell(i)));
+  expect(screen.getByText(/全局审计已清空/)).toHaveFocus();
+  expect(screen.getByText(/完美摸鱼：6 步/)).toBeInTheDocument();
+  expect(screen.queryByText('分享作废回执')).not.toBeInTheDocument();
+  click(/返回原棋盘/);
+  expect(read()).toEqual(original);
+  expect(window.localStorage.getItem(SAVE_KEY)).toBe(saved);
 });

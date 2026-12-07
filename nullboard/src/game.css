@@ -73,3 +73,6 @@
 .practice-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .practice-actions button { min-height: 44px; padding: 8px 12px; border: 1px solid #849a54; border-radius: 8px; }
 .practice-actions button:hover { background: #304130; }
+
+.game-audit-clue { margin: 12px 0; }
+.game-audit-clue summary { cursor: pointer; min-height: 44px; padding: 12px 0; color: #d9f780; }
