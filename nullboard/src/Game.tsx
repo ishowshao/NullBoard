@@ -14,6 +14,10 @@ function moveLabel(index: number) {
   return `第 ${Math.floor(index / SIZE) + 1} 行第 ${index % SIZE + 1} 列`;
 }
 
+function auditGroup(index: number) {
+  return (Math.floor(index / SIZE) + index % SIZE) % 2;
+}
+
 type PracticeReturnPoint = {
   game: GameSnapshot;
   future: boolean[][];
@@ -46,6 +50,7 @@ export default function Game() {
   const [sharedDate, setSharedDate] = useState(() => sharedDailyDate(window.location.search));
   const [stampInvitation, setStampInvitation] = useState(() =>
     !sharedDate && isStampInvitation(window.location.search));
+  const [auditMarks, setAuditMarks] = useState(false);
   const [rehearsing, setRehearsing] = useState(false);
   const [showDistance, setShowDistance] = useState(false);
   const [preview, setPreview] = useState<number | null>(null);
@@ -65,6 +70,8 @@ export default function Game() {
   const rules = diagonal ? diagonalRules : copyAll ? copyAllRules : standardRules;
   const stamp = diagonal && overtime !== null && isStampBoard(overtime);
   const audit = diagonal && overtime !== null && isAuditBoard(overtime);
+  const showAuditMarks = audit && auditMarks;
+  const auditA = showAuditMarks ? board.filter((active, index) => active && auditGroup(index) === 0).length : 0;
   const bonusName = stamp ? '公章作废' : audit ? '全局审计' : diagonal ? '斜向会签' : copyAll ? '全员抄送' : '临时加班';
   const influence = diagonal ? '穿过它的两条斜线（交点只翻一次）' : copyAll ? '整行和整列（交点只翻一次）' : '它和上下左右的格子';
   const optimal = rules.solve(overtime ?? initialBoard(level))?.length;
@@ -115,6 +122,7 @@ export default function Game() {
     setBoard(nextBoard); setHistory([]); setFuture([]); setHint(null); clearRehearsal(); focusBoard.current = true;
   }
   function startDaily(date: string) {
+    setAuditMarks(false);
     setPracticeReturn(null);
     const next = dailyBoard(date);
     setClaimedDate(date);
@@ -146,6 +154,7 @@ export default function Game() {
     setHint(null); clearRehearsal(); focusResult.current = clearsBoard;
   }
   function restart(next = level) {
+    setAuditMarks(false);
     setPracticeReturn(null);
     setClaimedDate(undefined);
     setLevel(next); setOvertime(null); setCopyAll(false); setDiagonal(false); resetBoard(initialBoard(next));
@@ -157,6 +166,7 @@ export default function Game() {
     loadOvertime(mode, next);
   }
   function loadOvertime(mode: 'standard' | 'copy' | 'diagonal', next: boolean[]) {
+    setAuditMarks(false);
     setClaimedDate(undefined);
     setCopyAll(mode === 'copy'); setDiagonal(mode === 'diagonal'); setOvertime(next); resetBoard(next);
   }
@@ -175,6 +185,7 @@ export default function Game() {
     setReferenceMove(practiceReturn.referenceMove);
   }
   function restoreGame(saved: GameSnapshot, redoHistory: boolean[][] = []) {
+    setAuditMarks(false);
     setPracticeReturn(null);
     setClaimedDate(saved.claimedDate);
     setFuture(redoHistory); setLevel(saved.level); setBoard(saved.board); setHistory(saved.history); setOvertime(saved.overtime);
@@ -223,10 +234,15 @@ export default function Game() {
             <div className="game-board-top"><span>{overtime ? `番外 · ${bonusName}` : `第 ${level + 1} / ${levels.length} 关 · ${levels[level].name}`}</span><span>剩余 <strong>{remaining}</strong></span></div>
             {claimedDate && <p className="game-rule">本局派单日期：{claimedDate}（UTC+8）</p>}
             <p id="board-help" className="game-rule">{rehearsing ? `演练中：点击格子预览${influence}的翻转，选好后按「执行这一步」。方向键移动，空格或回车选择演练位置。` : `点击任意格子，翻转${influence}。让所有格子变成「空」，即可下班。键盘方向键移动，空格或回车翻转。`}</p>
+            {audit && <div className="audit-groups">
+              <label><input type="checkbox" checked={showAuditMarks} onChange={event => setAuditMarks(event.target.checked)} /> 分组审计</label>
+              {showAuditMarks && <p role="status" aria-atomic="true">A 组剩 {auditA} 项 · B 组剩 {remaining - auditA} 项</p>}
+            </div>}
             <div className="task-grid" aria-describedby="board-help rehearsal-help">
               {board.map((active, index) => {
                 const changes = previewBoard !== null && previewBoard[index] !== active;
-                return <button key={index} ref={el => { cells.current[index] = el; }} onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) { event.preventDefault(); cells.current[adjacentCell(index, event.key)]?.focus(); } }} className={`task-cell ${active ? 'task-active' : ''} ${hint === index ? 'task-hint' : ''} ${changes ? 'task-preview' : ''} ${preview === index ? 'task-preview-origin' : ''}`} aria-label={`第${Math.floor(index / SIZE) + 1}行第${index % SIZE + 1}列：${active ? '待办' : '空'}${hint === index ? '，建议点击' : ''}${changes ? `，演练后：${active ? '空' : '待办'}` : ''}${preview === index ? '，演练起点' : ''}`} aria-pressed={active} disabled={won} onClick={() => { if (rehearsing) { setPreview(index); setHint(null); } else play(index); }}><span aria-hidden="true">{preview === index ? '◎' : active ? '▣' : '·'}</span><small>{changes ? (active ? '待办→空' : '空→待办') : active ? '待办' : '空'}</small></button>;
+                const group = showAuditMarks ? (auditGroup(index) === 0 ? 'A' : 'B') : null;
+                return <button key={index} ref={el => { cells.current[index] = el; }} onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) { event.preventDefault(); cells.current[adjacentCell(index, event.key)]?.focus(); } }} className={`task-cell ${active ? 'task-active' : ''} ${hint === index ? 'task-hint' : ''} ${changes ? 'task-preview' : ''} ${preview === index ? 'task-preview-origin' : ''}`} aria-label={`第${Math.floor(index / SIZE) + 1}行第${index % SIZE + 1}列：${active ? '待办' : '空'}${hint === index ? '，建议点击' : ''}${changes ? `，演练后：${active ? '空' : '待办'}` : ''}${preview === index ? '，演练起点' : ''}${group ? `，${group} 组` : ''}`} aria-pressed={active} disabled={won} onClick={() => { if (rehearsing) { setPreview(index); setHint(null); } else play(index); }}><span aria-hidden="true">{preview === index ? '◎' : active ? '▣' : '·'}</span><small>{changes ? (active ? '待办→空' : '空→待办') : active ? '待办' : '空'}</small>{group && <i className="audit-mark" aria-hidden="true">{group}</i>}</button>;
               })}
             </div>
             <div className="game-controls"><span>已操作 <strong>{history.length}</strong> 次</span>
@@ -261,7 +277,7 @@ export default function Game() {
           <aside className="game-notes">
             <div className="game-stamp" aria-hidden="true">{won ? '准予下班' : '正在假装忙碌'}</div>
             <h2>今日工作指示</h2><p>{stamp ? '这枚章盖得太正，现以四步撤销。用斜向会签清空这圈待办，最少 4 步。' : audit ? '审计发现十六格都在假装忙。斜向翻转，最少六步可全部销账。' : overtime ? (diagonal ? `这份申请不走直线。两条斜线会签，翻转格数随位置而变。每份都可解，最少 ${(optimal ?? 0) >= 5 ? '5–6' : '3–4'} 步。` : copyAll ? `回复一人，抄送全行全列。七个同事一起忙，也能一起消失。规则已改变，每份都可解，最少 ${claimedDate && optimal !== undefined ? optimal : (optimal ?? 0) >= 5 ? '5–6' : '3–4'} 步。` : `本来可以下班了。你自愿抽了一份随机待办，办公室对此深表遗憾。每份都可解，最少 ${(optimal ?? 0) >= 5 ? '5–6' : '3–4'} 步。`) : levels[level].memo}</p>
-            {audit && !won && <details className="game-audit-clue"><summary>审计思路提示</summary><p>把棋盘想成黑白相间的棋盘：斜线上的格子与起点同色，两种颜色可以分开考虑。</p></details>}
+            {audit && !won && <details className="game-audit-clue"><summary>审计思路提示</summary><p>把棋盘想成黑白相间的棋盘：斜线上的格子与起点同色，两种颜色可以分开考虑。开启棋盘上方的「分组审计」，就能用 A／B 标记看清哪一组还没清空。</p></details>}
             <ul><li>亮格是待办，暗格是虚无。</li><li>{diagonal ? '空格也能点，隔着格子的斜线同事也受影响。' : copyAll ? '空格也能点，一次翻转七格。' : '空格也能点，邻居也会变。'}</li><li>无倒计时，可无限撤销。</li></ul>
             <div ref={result} tabIndex={-1} className="game-result" role="status" aria-atomic="true">{won ? (overtime ? `${diagonal || copyAll ? bonusName : '临时待办'}已清空！${history.length} 次操作后，你再次获得了下班资格。` : final ? `全部 ${levels.length} 关通关！你用 ${history.length} 次操作完成最后一关。获封「首席虚无官」。` : `本关已清空！你用 ${history.length} 次操作，成功创造了零价值。`) : `还有 ${remaining} 项待办。真实产出：始终为 0。`}</div>
             {won && optimal !== undefined && <p className="game-score" role="status">{history.length === optimal ? `完美摸鱼：${optimal} 步，已达到本关最少步数！` : `本关最少 ${optimal} 步，你用了 ${history.length} 步。重开试试更快下班？`} 提示可用，撤销不计入步数。</p>}
@@ -288,7 +304,7 @@ export default function Game() {
         </div>
         <DailyChallenge onStart={startDaily} headingRef={dailyHeading} onBackToBoard={() => boardPanel.current?.focus()} onGoToSave={() => saveHeading.current?.focus()} />
         <GameSave game={currentGame} onRestore={saved => restoreGame(saved)} headingRef={saveHeading} onGoToDaily={() => dailyHeading.current?.focus()} />
-        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.35 · 2026.12.07</span></footer>
+        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.36 · 2026.12.08</span></footer>
       </div>
     </main>
   );

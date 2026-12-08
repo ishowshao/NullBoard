@@ -316,3 +316,38 @@ test('full audit is opt-in, has a free strategy clue, and preserves the previous
   expect(read()).toEqual(original);
   expect(window.localStorage.getItem(SAVE_KEY)).toBe(saved);
 });
+
+test('optional audit groups track only real moves and never change the puzzle or its save', () => {
+  render(<Game />);
+  const original = read();
+  fireEvent.click(screen.getByText(/斜向会签练习 · 无需通关/));
+  click('全局审计 · 固定 6 步题');
+  const lens = screen.getByRole('checkbox', { name: '分组审计' });
+  expect(lens).not.toBeChecked();
+  fireEvent.click(lens);
+  expect(cell(0)).toHaveAccessibleName(/A 组/);
+  expect(cell(1)).toHaveAccessibleName(/B 组/);
+  expect(cell(4)).toHaveAccessibleName(/B 组/);
+  expect(read()).toEqual(auditBoard());
+  const counts = (a: number, b: number) => expect(screen.getByText(`A 组剩 ${a} 项 · B 组剩 ${b} 项`)).toBeInTheDocument();
+  counts(8, 8);
+  click('演练模式');
+  fireEvent.click(cell(0));
+  counts(8, 8);
+  click('执行这一步');
+  counts(4, 8);
+  click('撤销');
+  counts(8, 8);
+  click('重做');
+  counts(4, 8);
+  click('重开本关');
+  counts(8, 8);
+  click('保存当前局');
+  expect(window.localStorage.getItem(SAVE_KEY)).not.toContain('auditMarks');
+  click(/返回原棋盘/);
+  expect(read()).toEqual(original);
+  expect(lens).not.toBeInTheDocument();
+  click(/读取存档/);
+  expect(read()).toEqual(auditBoard());
+  expect(screen.getByRole('checkbox', { name: '分组审计' })).not.toBeChecked();
+});
