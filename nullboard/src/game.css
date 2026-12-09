@@ -84,3 +84,8 @@
 .audit-groups p { color: #d9f780; padding-bottom: 4px; }
 .task-cell { position: relative; }
 .audit-mark { position: absolute; top: 2px; right: 4px; font-size: 10px; font-style: normal; font-weight: 800; line-height: 1; }
+
+.game-paper summary { width: fit-content; color: #d9f780; }
+.game-paper summary:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 3px; }
+.game-paper label { color: #bcc8bf; font-size: 13px; line-height: 1.7; }
+.game-paper textarea { font: 13px/1.6 ui-monospace, monospace; overflow-wrap: anywhere; resize: vertical; }

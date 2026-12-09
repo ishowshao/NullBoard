@@ -1,4 +1,4 @@
-import { copyAllRules, overtimeBoard } from './game';
+import { copyAllRules, overtimeBoard, SIZE } from './game';
 
 // A shared UTC+8 date keeps the same daily puzzle across browser time zones.
 export function dailyDate(now = new Date()): string {
@@ -36,4 +36,17 @@ export function sharedDailyDate(search: string, today = dailyDate()): string | u
 
 export function dailyChallengeUrl(date: string): string {
   return `https://ishowshao.github.io/NullBoard/?daily=${encodeURIComponent(date)}`;
+}
+
+export function dailyPaperText(date: string, originalBoard: readonly boolean[]): string {
+  const rows = Array.from({ length: SIZE }, (_, i) =>
+    originalBoard.slice(i * SIZE, (i + 1) * SIZE).map(active => active ? '#' : '.').join(' '));
+  return [
+    `NullBoard · 全员抄送｜${date}（UTC+8）`, '',
+    ...rows, '',
+    '# 是待办，. 是空格。',
+    '每次选一格，翻转整行和整列，交点只翻一次。空格也能选。',
+    '目标：清空棋盘。', '',
+    dailyChallengeUrl(date),
+  ].join('\n');
 }

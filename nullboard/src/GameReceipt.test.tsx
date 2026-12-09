@@ -69,3 +69,54 @@ test('a shared older puzzle can be played, but only after explicitly claiming it
     jest.useRealTimers();
   }
 });
+
+test('paper export stays tied to the original accepted board, without solving, saving or changing the selection', () => {
+  const original = window.location.href;
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date('2026-11-20T12:00:00Z'));
+  try {
+    window.history.replaceState(null, '', '/NullBoard/?daily=2026-11-18');
+    render(<Game />);
+    expect(screen.queryByText('抄到纸上')).not.toBeInTheDocument();
+    click('领取同一份待办 →');
+    fireEvent.click(screen.getByText('抄到纸上'));
+    const paper = () => screen.getByLabelText<HTMLTextAreaElement>('纸上棋盘文案');
+    const text = paper().value;
+    expect(paper()).toHaveAttribute('readonly');
+    expect(text).toBe([
+      'NullBoard · 全员抄送｜2026-11-18（UTC+8）', '',
+      '. . # #', '# . . .', '. . # .', '. # # .', '',
+      '# 是待办，. 是空格。', '每次选一格，翻转整行和整列，交点只翻一次。空格也能选。',
+      '目标：清空棋盘。', '', 'https://ishowshao.github.io/NullBoard/?daily=2026-11-18',
+    ].join('\n'));
+    const first = () => screen.getByRole('button', { name: /第1行第1列/ });
+    expect(first()).toHaveAttribute('aria-pressed', 'false');
+    click(/第1行第1列/);
+    expect(first()).toHaveAttribute('aria-pressed', 'true');
+    expect(paper()).toHaveValue(text);
+    click('撤销');
+    expect(first()).toHaveAttribute('aria-pressed', 'false');
+    click('重做');
+    expect(first()).toHaveAttribute('aria-pressed', 'true');
+    click('← 前一天');
+    expect(paper()).toHaveValue(text);
+    expect(window.localStorage.getItem(SAVE_KEY)).toBeNull();
+    click('保存当前局');
+    const saved = window.localStorage.getItem(SAVE_KEY);
+    expect(saved).not.toBeNull();
+    const date = screen.getByLabelText<HTMLSelectElement>('派单日期（UTC+8）');
+    const newDay = Array.from(date.options).find(option => option.value !== '2026-11-18')!.value;
+    fireEvent.change(date, { target: { value: newDay } });
+    click(new RegExp(`领取 ${newDay}`));
+    expect(paper().value).toContain(`?daily=${newDay}`);
+    expect(paper()).not.toHaveValue(text);
+    click('读取存档（替换当前局）');
+    expect(paper()).toHaveValue(text);
+    expect(first()).toHaveAttribute('aria-pressed', 'true');
+    expect(window.localStorage.getItem(SAVE_KEY)).toBe(saved);
+    expect(screen.queryByText('分享下班回执')).not.toBeInTheDocument();
+  } finally {
+    window.history.replaceState(null, '', original);
+    jest.useRealTimers();
+  }
+});

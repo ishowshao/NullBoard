@@ -3,7 +3,7 @@ import App from './App';
 import GameSave from './GameSave';
 import DailyChallenge from './DailyChallenge';
 import ArchiveContinuation from './ArchiveContinuation';
-import { dailyBoard, dailyChallengeUrl, sharedDailyDate } from './daily';
+import { dailyBoard, dailyChallengeUrl, dailyPaperText, sharedDailyDate } from './daily';
 import { GameSnapshot } from './gameSave';
 import { adjacentCell, copyAllRules, initialBoard, levels, overtimeBoard, SIZE, standardRules } from './game';
 import { auditBoard, diagonalBoard, diagonalRules, isAuditBoard, isStampBoard, stampBoard } from './diagonal';
@@ -251,6 +251,12 @@ export default function Game() {
               <button disabled={won} onClick={() => { setHint(rules.solve(board)?.[0] ?? null); setPreview(null); }}>求助同事</button>
               <button onClick={() => resetBoard((overtime ?? initialBoard(level)).slice())}>重开本关</button>
             </div>
+            {claimedDate && overtime && <details key={claimedDate} className="game-receipt game-paper">
+              <summary>抄到纸上</summary>
+              <label htmlFor="game-paper-text">这是本题的起始棋盘。可抄进本子，也可点按或 Tab 选中文字后手动复制。</label>
+              <textarea id="game-paper-text" aria-label="纸上棋盘文案" readOnly rows={12} onFocus={event => event.currentTarget.select()}
+                value={dailyPaperText(claimedDate, overtime)} />
+            </details>}
             {practiceReturn && <button className="game-return" onClick={exitDiagonalPractice}>结束练习，返回原棋盘</button>}
             <p className="hint-message" role="status">{hint !== null ? `同事建议：点击第 ${Math.floor(hint / SIZE) + 1} 行第 ${hint % SIZE + 1} 列。` : '卡住了？可以请同事指点一步。'}</p>
             {hint !== null && <button className="hint-preview" onClick={() => {
@@ -304,7 +310,7 @@ export default function Game() {
         </div>
         <DailyChallenge onStart={startDaily} headingRef={dailyHeading} onBackToBoard={() => boardPanel.current?.focus()} onGoToSave={() => saveHeading.current?.focus()} />
         <GameSave game={currentGame} onRestore={saved => restoreGame(saved)} headingRef={saveHeading} onGoToDaily={() => dailyHeading.current?.focus()} />
-        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.36 · 2026.12.08</span></footer>
+        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.37 · 2026.12.09</span></footer>
       </div>
     </main>
   );
