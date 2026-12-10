@@ -89,3 +89,8 @@
 .game-paper summary:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 3px; }
 .game-paper label { color: #bcc8bf; font-size: 13px; line-height: 1.7; }
 .game-paper textarea { font: 13px/1.6 ui-monospace, monospace; overflow-wrap: anywhere; resize: vertical; }
+
+.game-stamp-invite { margin: 8px 0 0; }
+.game-stamp-invite label { color: #bcc8bf; }
+.game-stamp-invite textarea { min-height: 44px; overflow-wrap: anywhere; resize: vertical; }
+.game-stamp-invite textarea:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }

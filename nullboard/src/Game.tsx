@@ -213,6 +213,13 @@ export default function Game() {
               <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(true, auditBoard())}>全局审计 · 固定 6 步题</button>
               <button onClick={() => saveHeading.current?.focus()}>先去留档 ↓</button>
             </div>
+            <details className="game-receipt game-stamp-invite">
+              <summary>邀请朋友玩「公章作废」</summary>
+              <label htmlFor="stamp-invite-url">同题链接（手动复制，不用先通关）</label>
+              <textarea id="stamp-invite-url" rows={2} readOnly value={stampChallengeUrl}
+                onFocus={event => event.currentTarget.select()} />
+              <p>朋友打开链接后，点「开始公章作废」才会换到同一张棋盘。</p>
+            </details>
           </details>
         </section>
         {sharedDate && <section className="game-daily" aria-labelledby="shared-daily-title">
@@ -310,7 +317,7 @@ export default function Game() {
         </div>
         <DailyChallenge onStart={startDaily} headingRef={dailyHeading} onBackToBoard={() => boardPanel.current?.focus()} onGoToSave={() => saveHeading.current?.focus()} />
         <GameSave game={currentGame} onRestore={saved => restoreGame(saved)} headingRef={saveHeading} onGoToDaily={() => dailyHeading.current?.focus()} />
-        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.37 · 2026.12.09</span></footer>
+        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.38 · 2026.12.10</span></footer>
       </div>
     </main>
   );
