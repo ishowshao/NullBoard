@@ -1,9 +1,11 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import Game from './Game';
-import { stampBoard, diagonalRules } from './diagonal';
+import { auditBoard, stampBoard, diagonalRules } from './diagonal';
 import { SAVE_KEY } from './gameSave';
-import { isStampInvitation, stampChallengeUrl } from './stampShare';
+import { fixedChallengeUrls, sharedFixedChallenge } from './stampShare';
+
+const { stamp: stampChallengeUrl, audit: auditChallengeUrl } = fixedChallengeUrls;
 
 const cell = (i: number) => screen.getByRole('button', { name: new RegExp(`第${Math.floor(i / 4) + 1}行第${i % 4 + 1}列`) });
 const read = () => Array.from({ length: 16 }, (_, i) => cell(i).getAttribute('aria-pressed') === 'true');
@@ -13,10 +15,11 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-test('only a single exact stamp query selects the invitation', () => {
-  expect(isStampInvitation(new URL(stampChallengeUrl).search)).toBe(true);
-  for (const query of ['', '?challenge=', '?challenge=STAMP', '?challenge=other', '?challenge=stamp&challenge=stamp', '?challenge=stamp&challenge=other']) {
-    expect(isStampInvitation(query)).toBe(false);
+test('only a single exact supported query selects the corresponding fixed puzzle', () => {
+  expect(sharedFixedChallenge(new URL(stampChallengeUrl).search)).toBe('stamp');
+  expect(sharedFixedChallenge(new URL(auditChallengeUrl).search)).toBe('audit');
+  for (const query of ['', '?challenge=', '?challenge=STAMP', '?challenge=other', '?challenge=stamp&challenge=stamp', '?challenge=stamp&challenge=other', '?challenge=audit&challenge=stamp', '?challenge=audit&challenge=audit']) {
+    expect(sharedFixedChallenge(query)).toBeUndefined();
   }
 });
 
@@ -30,7 +33,7 @@ test('the homepage exposes the exact invitation before playing and does not touc
   const saved = window.localStorage.getItem(SAVE_KEY);
   fireEvent.click(screen.getByText(/斜向会签练习 ·/));
   fireEvent.click(screen.getByText('邀请朋友玩「公章作废」'));
-  const field = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /同题链接/ });
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox', { name: '同题链接（手动复制，不用先通关）' });
   expect(field).toHaveAttribute('readonly');
   fireEvent.focus(field);
   expect(field.selectionEnd).toBe(stampChallengeUrl.length);
@@ -84,11 +87,12 @@ test('invitation waits for consent, then can share a result and restore the rehe
   expect(window.localStorage.getItem(SAVE_KEY)).toBe(saved);
 });
 
-test('a valid dated invitation keeps precedence and still reproduces its puzzle', () => {
+test.each(['stamp', 'audit'])('a valid dated invitation takes precedence over %s and keeps its published grid', challenge => {
   const date = '2026-11-12';
-  window.history.replaceState({}, '', `/NullBoard/?daily=${date}&challenge=stamp`);
+  window.history.replaceState({}, '', `/NullBoard/?daily=${date}&challenge=${challenge}`);
   render(<Game />);
   expect(screen.queryByRole('heading', { name: '同题挑战 · 公章作废' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: '同题挑战 · 全局审计' })).not.toBeInTheDocument();
   expect(screen.getByRole('heading', { name: `同题挑战 · ${date}` })).toBeInTheDocument();
   click(/领取同一份待办/);
   const published = 0x64ef; // Row-major, bit zero is top left.
@@ -96,4 +100,50 @@ test('a valid dated invitation keeps precedence and still reproduces its puzzle'
   fireEvent.click(screen.getByText('抄到纸上'));
   const paper = screen.getByLabelText<HTMLTextAreaElement>('纸上棋盘文案');
   expect(paper.value.split('\n').slice(2, 6)).toEqual(['# # # #', '. # # #', '. . # .', '. # # .']);
+});
+
+test('the audit link opens the same six-move puzzle and the receipt follows an actual win', () => {
+  const { unmount } = render(<Game />);
+  fireEvent.click(cell(0));
+  const firstBoard = read();
+  fireEvent.click(screen.getByText(/斜向会签练习 ·/));
+  fireEvent.click(screen.getByText('邀请朋友玩「全局审计」'));
+  const field = screen.getByLabelText<HTMLTextAreaElement>('全局审计同题链接（手动复制）');
+  expect(field).toHaveAttribute('readonly');
+  fireEvent.focus(field);
+  expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe(auditChallengeUrl);
+  expect(read()).toEqual(firstBoard);
+  click('全局审计 · 固定 6 步题');
+  const localAudit = read();
+  unmount();
+
+  window.history.replaceState({}, '', '/NullBoard/' + new URL(field.value).search);
+  render(<Game />);
+  expect(screen.getByRole('heading', { name: '同题挑战 · 全局审计' })).toBeInTheDocument();
+  fireEvent.click(cell(0));
+  fireEvent.click(cell(1));
+  click('撤销');
+  click('保存当前局');
+  const before = read();
+  const saved = window.localStorage.getItem(SAVE_KEY);
+  expect(before).toEqual(firstBoard);
+  expect(before).not.toEqual(localAudit);
+  click(/开始全局审计/);
+  expect(read()).toEqual(localAudit);
+  expect(read()).toEqual(Array(16).fill(true));
+  expect(cell(0)).toHaveFocus();
+  expect(screen.queryByText('分享审计回执')).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: '同题挑战 · 全局审计' })).not.toBeInTheDocument();
+  const solution = diagonalRules.solve(auditBoard())!;
+  expect(solution).toHaveLength(6);
+  solution.forEach(i => fireEvent.click(cell(i)));
+  expect(read()).toEqual(Array(16).fill(false));
+  fireEvent.click(screen.getByText('分享审计回执'));
+  const receipt = screen.getByRole('textbox', { name: /审计回执文案/ });
+  expect(receipt).toHaveAttribute('readonly');
+  expect(receipt).toHaveValue(`NullBoard · 全局审计\n16 项待办全部销账，用了 6 步，最少 6 步。\n${auditChallengeUrl}`);
+  click('结束练习，返回原棋盘');
+  expect(read()).toEqual(before);
+  expect(screen.getByRole('button', { name: '重做' })).toBeEnabled();
+  expect(window.localStorage.getItem(SAVE_KEY)).toBe(saved);
 });

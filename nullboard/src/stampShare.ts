@@ -1,6 +1,14 @@
-export const stampChallengeUrl = 'https://ishowshao.github.io/NullBoard/?challenge=stamp';
+export const fixedChallengeUrls = {
+  stamp: 'https://ishowshao.github.io/NullBoard/?challenge=stamp',
+  audit: 'https://ishowshao.github.io/NullBoard/?challenge=audit',
+};
 
-export function isStampInvitation(search: string): boolean {
+export type FixedChallenge = keyof typeof fixedChallengeUrls;
+
+export function sharedFixedChallenge(search: string): FixedChallenge | undefined {
   const challenges = new URLSearchParams(search).getAll('challenge');
-  return challenges.length === 1 && challenges[0] === 'stamp';
+  const [challenge] = challenges;
+  return challenges.length === 1 && (challenge === 'stamp' || challenge === 'audit')
+    ? challenge
+    : undefined;
 }
