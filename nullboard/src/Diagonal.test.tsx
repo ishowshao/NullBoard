@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import Game from './Game';
 import { dailyBoard, dailyDate } from './daily';
-import { auditBoard, diagonalBoard, diagonalRules, stampBoard } from './diagonal';
+import { auditBoard, diagonalBoard, diagonalRules, singleRowBoard, stampBoard } from './diagonal';
 import { copyAllRules } from './game';
 import { readSave, SAVE_KEY } from './gameSave';
 
@@ -36,6 +36,7 @@ test('the generator draws exact shortest-distance difficulty bands and never rep
       expect(board).not.toEqual(previous);
       expect(board).not.toEqual(stampBoard());
       expect(board).not.toEqual(auditBoard());
+      expect(board).not.toEqual(singleRowBoard());
       previous = board;
     }
     expect(Array.from(lengths).sort()).toEqual(hard ? [5, 6] : [3, 4]);
@@ -350,4 +351,47 @@ test('optional audit groups track only real moves and never change the puzzle or
   click(/读取存档/);
   expect(read()).toEqual(auditBoard());
   expect(screen.getByRole('checkbox', { name: '分组审计' })).not.toBeChecked();
+});
+
+test('the single-row board has a six-step optimum and cannot reduce visible tasks on the first move', () => {
+  const board = singleRowBoard();
+  expect(lit(board)).toEqual([4, 5, 6, 7]);
+  expect(diagonalRules.solve(board)).toHaveLength(6);
+  const next = board.map((_, i) => diagonalRules.toggle(board, i));
+  expect(next.every(state => lit(state).length >= 4)).toBe(true);
+  expect(next.some(state => lit(state).length > 4 && diagonalRules.solve(state)?.length === 5)).toBe(true);
+  const hardBoards = new Set(Array.from({ length: 2048 }, (_, i) =>
+    diagonalBoard(null, true, () => i / 2048).join(',')));
+  expect(hardBoards.has(board.join(','))).toBe(false);
+});
+
+test('single-row practice starts explicitly, restarts, wins in six moves and can return to the original', () => {
+  render(<Game />);
+  fireEvent.click(cell(0));
+  fireEvent.click(cell(1));
+  click('撤销');
+  const original = read();
+  click('保存当前局');
+  const saved = window.localStorage.getItem(SAVE_KEY);
+  fireEvent.click(screen.getByText(/斜向会签练习 · 无需通关/));
+  expect(read()).toEqual(original);
+  click('只剩一行 · 固定 6 步题');
+  expect(read()).toEqual(singleRowBoard());
+  expect(cell(0)).toHaveFocus();
+  fireEvent.click(screen.getByText('只剩一行 · 思路提示'));
+  expect(read()).toEqual(singleRowBoard());
+  fireEvent.click(screen.getByRole('checkbox', { name: '分组审计' }));
+  expect(screen.getByText('A 组剩 2 项 · B 组剩 2 项')).toBeInTheDocument();
+  fireEvent.click(cell(0));
+  expect(lit(read())).toHaveLength(6);
+  click('重开本关');
+  expect(read()).toEqual(singleRowBoard());
+  diagonalRules.solve(singleRowBoard())!.forEach(i => fireEvent.click(cell(i)));
+  expect(screen.getByText(/只剩一行已清空/)).toHaveFocus();
+  expect(screen.getByText(/完美摸鱼：6 步/)).toBeInTheDocument();
+  expect(screen.queryByText('分享审计回执')).not.toBeInTheDocument();
+  click(/返回原棋盘/);
+  expect(read()).toEqual(original);
+  expect(screen.getByRole('button', { name: '重做' })).toBeEnabled();
+  expect(window.localStorage.getItem(SAVE_KEY)).toBe(saved);
 });

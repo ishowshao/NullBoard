@@ -6,7 +6,7 @@ import ArchiveContinuation from './ArchiveContinuation';
 import { dailyBoard, dailyChallengeUrl, dailyPaperText, sharedDailyDate } from './daily';
 import { GameSnapshot } from './gameSave';
 import { adjacentCell, copyAllRules, initialBoard, levels, overtimeBoard, SIZE, standardRules } from './game';
-import { auditBoard, diagonalBoard, diagonalRules, isAuditBoard, isStampBoard, stampBoard } from './diagonal';
+import { auditBoard, diagonalBoard, diagonalRules, isAuditBoard, isSingleRowBoard, isStampBoard, singleRowBoard, stampBoard } from './diagonal';
 import { fixedChallengeUrls, sharedFixedChallenge } from './stampShare';
 import './game.css';
 
@@ -72,9 +72,11 @@ export default function Game() {
   const rules = diagonal ? diagonalRules : copyAll ? copyAllRules : standardRules;
   const stamp = diagonal && overtime !== null && isStampBoard(overtime);
   const audit = diagonal && overtime !== null && isAuditBoard(overtime);
-  const showAuditMarks = audit && auditMarks;
+  const singleRow = diagonal && overtime !== null && isSingleRowBoard(overtime);
+  const canGroup = audit || singleRow;
+  const showAuditMarks = canGroup && auditMarks;
   const auditA = showAuditMarks ? board.filter((active, index) => active && auditGroup(index) === 0).length : 0;
-  const bonusName = stamp ? '公章作废' : audit ? '全局审计' : diagonal ? '斜向会签' : copyAll ? '全员抄送' : '临时加班';
+  const bonusName = stamp ? '公章作废' : audit ? '全局审计' : singleRow ? '只剩一行' : diagonal ? '斜向会签' : copyAll ? '全员抄送' : '临时加班';
   const influence = diagonal ? '穿过它的两条斜线（交点只翻一次）' : copyAll ? '整行和整列（交点只翻一次）' : '它和上下左右的格子';
   const optimal = rules.solve(overtime ?? initialBoard(level))?.length;
   const previewBoard = preview === null ? null : rules.toggle(board, preview);
@@ -213,6 +215,7 @@ export default function Game() {
               <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(true)}>抽斜线挑战 · 5–6 步</button>
               <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(false, stampBoard())}>公章作废 · 固定 4 步题</button>
               <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(true, auditBoard())}>全局审计 · 固定 6 步题</button>
+              <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(true, singleRowBoard())}>只剩一行 · 固定 6 步题</button>
               <button onClick={() => saveHeading.current?.focus()}>先去留档 ↓</button>
             </div>
             <details className="game-receipt game-stamp-invite">
@@ -252,7 +255,7 @@ export default function Game() {
             <div className="game-board-top"><span>{overtime ? `番外 · ${bonusName}` : `第 ${level + 1} / ${levels.length} 关 · ${levels[level].name}`}</span><span>剩余 <strong>{remaining}</strong></span></div>
             {claimedDate && <p className="game-rule">本局派单日期：{claimedDate}（UTC+8）</p>}
             <p id="board-help" className="game-rule">{rehearsing ? `演练中：点击格子预览${influence}的翻转，选好后按「执行这一步」。方向键移动，空格或回车选择演练位置。` : `点击任意格子，翻转${influence}。让所有格子变成「空」，即可下班。键盘方向键移动，空格或回车翻转。`}</p>
-            {audit && <div className="audit-groups">
+            {canGroup && <div className="audit-groups">
               <label><input type="checkbox" checked={showAuditMarks} onChange={event => setAuditMarks(event.target.checked)} /> 分组审计</label>
               {showAuditMarks && <p role="status" aria-atomic="true">A 组剩 {auditA} 项 · B 组剩 {remaining - auditA} 项</p>}
             </div>}
@@ -300,7 +303,8 @@ export default function Game() {
           </section>
           <aside className="game-notes">
             <div className="game-stamp" aria-hidden="true">{won ? '准予下班' : '正在假装忙碌'}</div>
-            <h2>今日工作指示</h2><p>{stamp ? '这枚章盖得太正，现以四步撤销。用斜向会签清空这圈待办，最少 4 步。' : audit ? '审计发现十六格都在假装忙。斜向翻转，最少六步可全部销账。' : overtime ? (diagonal ? `这份申请不走直线。两条斜线会签，翻转格数随位置而变。每份都可解，最少 ${(optimal ?? 0) >= 5 ? '5–6' : '3–4'} 步。` : copyAll ? `回复一人，抄送全行全列。七个同事一起忙，也能一起消失。规则已改变，每份都可解，最少 ${claimedDate && optimal !== undefined ? optimal : (optimal ?? 0) >= 5 ? '5–6' : '3–4'} 步。` : `本来可以下班了。你自愿抽了一份随机待办，办公室对此深表遗憾。每份都可解，最少 ${(optimal ?? 0) >= 5 ? '5–6' : '3–4'} 步。`) : levels[level].memo}</p>
+            <h2>今日工作指示</h2><p>{stamp ? '这枚章盖得太正，现以四步撤销。用斜向会签清空这圈待办，最少 4 步。' : audit ? '审计发现十六格都在假装忙。斜向翻转，最少六步可全部销账。' : singleRow ? '领导说只剩一行，很快就能下班。实际上只有 4 项待办，却要至少 6 步才能清空。' : overtime ? (diagonal ? `这份申请不走直线。两条斜线会签，翻转格数随位置而变。每份都可解，最少 ${(optimal ?? 0) >= 5 ? '5–6' : '3–4'} 步。` : copyAll ? `回复一人，抄送全行全列。七个同事一起忙，也能一起消失。规则已改变，每份都可解，最少 ${claimedDate && optimal !== undefined ? optimal : (optimal ?? 0) >= 5 ? '5–6' : '3–4'} 步。` : `本来可以下班了。你自愿抽了一份随机待办，办公室对此深表遗憾。每份都可解，最少 ${(optimal ?? 0) >= 5 ? '5–6' : '3–4'} 步。`) : levels[level].memo}</p>
+            {singleRow && !won && <details className="game-audit-clue"><summary>只剩一行 · 思路提示</summary><p>开局没有一步能让待办变少。试着开启「演练模式」和「显示最少还要几步」：有些走法会让待办变多，却让你离清空更近。</p></details>}
             {audit && !won && <details className="game-audit-clue"><summary>审计思路提示</summary><p>把棋盘想成黑白相间的棋盘：斜线上的格子与起点同色，两种颜色可以分开考虑。开启棋盘上方的「分组审计」，就能用 A／B 标记看清哪一组还没清空。</p></details>}
             <ul><li>亮格是待办，暗格是虚无。</li><li>{diagonal ? '空格也能点，隔着格子的斜线同事也受影响。' : copyAll ? '空格也能点，一次翻转七格。' : '空格也能点，邻居也会变。'}</li><li>无倒计时，可无限撤销。</li></ul>
             <div ref={result} tabIndex={-1} className="game-result" role="status" aria-atomic="true">{won ? (overtime ? `${diagonal || copyAll ? bonusName : '临时待办'}已清空！${history.length} 次操作后，你再次获得了下班资格。` : final ? `全部 ${levels.length} 关通关！你用 ${history.length} 次操作完成最后一关。获封「首席虚无官」。` : `本关已清空！你用 ${history.length} 次操作，成功创造了零价值。`) : `还有 ${remaining} 项待办。真实产出：始终为 0。`}</div>
@@ -334,7 +338,7 @@ export default function Game() {
         </div>
         <DailyChallenge onStart={startDaily} headingRef={dailyHeading} onBackToBoard={() => boardPanel.current?.focus()} onGoToSave={() => saveHeading.current?.focus()} />
         <GameSave game={currentGame} onRestore={saved => restoreGame(saved)} headingRef={saveHeading} onGoToDaily={() => dailyHeading.current?.focus()} />
-        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.39 · 2026.12.11</span></footer>
+        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>v0.40 · 2026.12.12</span></footer>
       </div>
     </main>
   );

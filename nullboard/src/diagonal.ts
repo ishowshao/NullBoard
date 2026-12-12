@@ -4,6 +4,7 @@ const cellCount = SIZE * SIZE;
 // The fixed board looks like the rim of a stamp. Reserve it for the named challenge.
 const stampMask = 0b0110100110010110;
 const auditMask = (1 << cellCount) - 1;
+const singleRowMask = 0x00f0; // Only the second row is lit.
 const masks = Array.from({ length: cellCount }, (_, origin) => {
   let mask = 0;
   for (let i = 0; i < cellCount; i++) {
@@ -44,12 +45,14 @@ export const isStampBoard = (board: boolean[]) => encode(board) === stampMask;
 export const auditBoard = () => decode(auditMask);
 export const isAuditBoard = (board: boolean[]) => encode(board) === auditMask;
 
+export const singleRowBoard = () => decode(singleRowMask);
+export const isSingleRowBoard = (board: boolean[]) => encode(board) === singleRowMask;
 export function diagonalBoard(previous: boolean[] | null, challenging: boolean, random = Math.random): boolean[] {
   const previousMask = previous ? encode(previous) : -1;
   const floor = challenging ? 5 : 3;
   const eligible: number[] = [];
   table().forEach((path, mask) => {
-    if (mask !== previousMask && mask !== stampMask && mask !== auditMask && path.length >= floor && path.length <= floor + 1) eligible.push(mask);
+    if (mask !== previousMask && mask !== stampMask && mask !== auditMask && mask !== singleRowMask && path.length >= floor && path.length <= floor + 1) eligible.push(mask);
   });
   return decode(eligible[Math.floor(random() * eligible.length)]);
 }
