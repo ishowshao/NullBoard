@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import App from './App';
 import GameSave from './GameSave';
 import DailyChallenge from './DailyChallenge';
+import DiagonalPrediction from './DiagonalPrediction';
 import ArchiveContinuation from './ArchiveContinuation';
 import { dailyBoard, dailyChallengeUrl, dailyPaperText, sharedDailyDate } from './daily';
 import { GameSnapshot } from './gameSave';
@@ -218,6 +219,7 @@ export default function Game() {
               <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(true, singleRowBoard())}>只剩一行 · 固定 6 步题</button>
               <button onClick={() => saveHeading.current?.focus()}>先去留档 ↓</button>
             </div>
+            <DiagonalPrediction onStart={() => startDiagonalPractice(true, singleRowBoard())} />
             <details className="game-receipt game-stamp-invite">
               <summary>邀请朋友玩「公章作废」</summary>
               <label htmlFor="stamp-invite-url">同题链接（手动复制，不用先通关）</label>

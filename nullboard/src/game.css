@@ -73,6 +73,15 @@
 .practice-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .practice-actions button { min-height: 44px; padding: 8px 12px; border: 1px solid #849a54; border-radius: 8px; }
 .practice-actions button:hover { background: #304130; }
+.game-prediction { margin: 12px 0; }
+.prediction-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 104px)); gap: 12px; margin: 8px 0; }
+.prediction-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin-bottom: 8px; }
+.prediction-grid span { display: grid; place-items: center; aspect-ratio: 1; background: #202c25; border: 1px solid #718273; border-radius: 3px; line-height: 1; color: #bcc8bf; }
+.prediction-grid .prediction-lit { color: #d9f780; border-color: #849a54; background: #304130; }
+.game-prediction button[aria-pressed="true"] { background: #304130; border-color: #d9f780; }
+.game-prediction summary:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.game-prediction [role="status"]:empty { margin: 0; }
+
 
 .game-audit-clue { margin: 12px 0; }
 .game-audit-clue summary { cursor: pointer; min-height: 44px; padding: 12px 0; color: #d9f780; }

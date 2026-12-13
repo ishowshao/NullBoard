@@ -395,3 +395,48 @@ test('single-row practice starts explicitly, restarts, wins in six moves and can
   expect(screen.getByRole('button', { name: '重做' })).toBeEnabled();
   expect(window.localStorage.getItem(SAVE_KEY)).toBe(saved);
 });
+
+test('the top row cannot be cleared because every press preserves opposite-corner parity', () => {
+  const top = empty().map((_, i) => i < 4);
+  expect(diagonalRules.solve(top)).toBeNull();
+  expect(diagonalRules.solve(singleRowBoard())).toHaveLength(6);
+  for (let i = 0; i < 16; i++) {
+    const flipped = diagonalRules.toggle(top, i);
+    expect(flipped[0]).not.toBe(flipped[15]);
+  }
+});
+
+test('the prediction reveals feedback without replacing a daily game or starting the impossible board', () => {
+  render(<Game />);
+  click(/领取今日全员抄送/);
+  fireEvent.click(cell(0));
+  fireEvent.click(cell(1));
+  click('撤销');
+  const original = read();
+  click('保存当前局');
+  const saved = window.localStorage.getItem(SAVE_KEY);
+  fireEvent.click(screen.getByText(/斜向会签练习 · 无需通关/));
+  const summary = screen.getByText('哪张能下班？ · 双棋盘判断题');
+  const activity = within(screen.getByLabelText('哪张能下班？ · 双棋盘判断题'));
+  fireEvent.click(summary);
+  expect(activity.getByRole('img', { name: '棋盘 A：第一行四格有待办，其余为空' })).toBeInTheDocument();
+  expect(activity.getByRole('img', { name: '棋盘 B：第二行四格有待办，其余为空' })).toBeInTheDocument();
+  expect(activity.getByRole('status')).toBeEmptyDOMElement();
+  expect(activity.queryByText('查看理由')).not.toBeInTheDocument();
+  click('选 A');
+  expect(activity.getByRole('status')).toHaveTextContent('A 无法清空');
+  expect(activity.queryByRole('button', { name: /试走 B/ })).not.toBeInTheDocument();
+  expect(activity.getByLabelText('查看理由')).not.toHaveAttribute('open');
+  click('选 B');
+  expect(activity.getByRole('status')).toHaveTextContent('B 可以清空');
+  expect(read()).toEqual(original);
+  expect(screen.getByRole('button', { name: '重做' })).toBeEnabled();
+  expect(window.localStorage.getItem(SAVE_KEY)).toBe(saved);
+  click(/试走 B/);
+  expect(read()).toEqual(singleRowBoard());
+  expect(cell(0)).toHaveFocus();
+  click(/返回原棋盘/);
+  expect(read()).toEqual(original);
+  expect(screen.getByRole('button', { name: '重做' })).toBeEnabled();
+  expect(window.localStorage.getItem(SAVE_KEY)).toBe(saved);
+});
