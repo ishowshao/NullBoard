@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import Game from './Game';
 import { dailyBoard, dailyDate } from './daily';
-import { auditBoard, diagonalBoard, diagonalRules, singleRowBoard, stampBoard } from './diagonal';
+import { auditBoard, busyBoard, diagonalBoard, diagonalRules, singleRowBoard, stampBoard } from './diagonal';
 import { copyAllRules } from './game';
 import { readSave, SAVE_KEY } from './gameSave';
 
@@ -435,6 +435,49 @@ test('the prediction reveals feedback without replacing a daily game or starting
   click(/试走 B/);
   expect(read()).toEqual(singleRowBoard());
   expect(cell(0)).toHaveFocus();
+  click(/返回原棋盘/);
+  expect(read()).toEqual(original);
+  expect(screen.getByRole('button', { name: '重做' })).toBeEnabled();
+  expect(window.localStorage.getItem(SAVE_KEY)).toBe(saved);
+});
+
+test('the busy board takes two moves only if the first move adds tasks', () => {
+  const board = busyBoard();
+  expect(lit(board)).toEqual([2, 7, 8, 13]);
+  expect(diagonalRules.solve(board)).toHaveLength(2);
+  const openings = board.map((_, i) => diagonalRules.toggle(board, i));
+  const shortest = openings.filter(next => diagonalRules.solve(next)?.length === 1);
+  const reductions = openings.filter(next => lit(next).length < 4);
+  expect(shortest.map(next => lit(next).length)).toEqual([6, 6]);
+  expect(reductions.map(next => [lit(next).length, diagonalRules.solve(next)?.length])).toEqual(
+    Array.from({ length: 4 }, () => [2, 3])
+  );
+});
+
+test('busy practice can be previewed, won and left without losing a daily game', () => {
+  render(<Game />);
+  click(/领取今日全员抄送/);
+  fireEvent.click(cell(0));
+  click('撤销');
+  const original = read();
+  click('保存当前局');
+  const saved = window.localStorage.getItem(SAVE_KEY);
+  fireEvent.click(screen.getByText(/斜向会签练习 · 无需通关/));
+  expect(read()).toEqual(original);
+  click('越忙越快 · 固定 2 步题');
+  expect(cell(0)).toHaveFocus();
+  expect(read()).toEqual(busyBoard());
+  fireEvent.click(screen.getByText('越忙越快 · 思路提示'));
+  expect(read()).toEqual(busyBoard());
+  const [first, second] = diagonalRules.solve(busyBoard())!;
+  fireEvent.click(cell(first));
+  expect(lit(read())).toHaveLength(6);
+  click('重开本关');
+  expect(read()).toEqual(busyBoard());
+  fireEvent.click(cell(first));
+  fireEvent.click(cell(second));
+  expect(screen.getByText(/越忙越快已清空/)).toHaveFocus();
+  expect(screen.getByText(/完美摸鱼：2 步/)).toBeInTheDocument();
   click(/返回原棋盘/);
   expect(read()).toEqual(original);
   expect(screen.getByRole('button', { name: '重做' })).toBeEnabled();

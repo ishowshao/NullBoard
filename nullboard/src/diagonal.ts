@@ -5,6 +5,7 @@ const cellCount = SIZE * SIZE;
 const stampMask = 0b0110100110010110;
 const auditMask = (1 << cellCount) - 1;
 const singleRowMask = 0x00f0; // Only the second row is lit.
+const busyMask = 0x2184; // Four tasks, but the two-move solution adds tasks first.
 const masks = Array.from({ length: cellCount }, (_, origin) => {
   let mask = 0;
   for (let i = 0; i < cellCount; i++) {
@@ -47,6 +48,9 @@ export const isAuditBoard = (board: boolean[]) => encode(board) === auditMask;
 
 export const singleRowBoard = () => decode(singleRowMask);
 export const isSingleRowBoard = (board: boolean[]) => encode(board) === singleRowMask;
+export const busyBoard = () => decode(busyMask);
+export const isBusyBoard = (board: boolean[]) => encode(board) === busyMask;
+
 export function diagonalBoard(previous: boolean[] | null, challenging: boolean, random = Math.random): boolean[] {
   const previousMask = previous ? encode(previous) : -1;
   const floor = challenging ? 5 : 3;
