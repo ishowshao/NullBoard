@@ -483,3 +483,42 @@ test('busy practice can be previewed, won and left without losing a daily game',
   expect(screen.getByRole('button', { name: '重做' })).toBeEnabled();
   expect(window.localStorage.getItem(SAVE_KEY)).toBe(saved);
 });
+
+
+test('the optional two-move budget stops a failed attempt, refunds undo, and preserves normal practice', () => {
+  render(<Game />);
+  const original = read();
+  fireEvent.click(screen.getByText(/斜向会签练习 · 无需通关/));
+  click('越忙越快 · 两步限额');
+  expect(screen.getByText(/本轮还可走 2 步/)).toBeInTheDocument();
+  fireEvent.click(cell(0));
+  expect(screen.getByText(/本轮还可走 1 步/)).toBeInTheDocument();
+  fireEvent.click(cell(0));
+  const failed = screen.getByText(/两步额度用完了/);
+  expect(failed).toHaveFocus();
+  expect(read()).toEqual(busyBoard());
+  expect(cell(1)).toBeDisabled();
+  expect(screen.getByRole('button', { name: '求助同事' })).toBeDisabled();
+  fireEvent.click(cell(1));
+  expect(read()).toEqual(busyBoard());
+  click('撤销');
+  expect(screen.getByText(/本轮还可走 1 步/)).toBeInTheDocument();
+  click('重做');
+  expect(screen.getByText(/两步额度用完了/)).toHaveFocus();
+  click('重开本关');
+  expect(screen.getByText(/本轮还可走 2 步/)).toBeInTheDocument();
+  const [a, b] = diagonalRules.solve(busyBoard())!;
+  fireEvent.click(cell(0));
+  click('撤销');
+  fireEvent.click(cell(a));
+  fireEvent.click(cell(b));
+  expect(screen.getByText(/完美摸鱼：2 步/)).toBeInTheDocument();
+  expect(screen.queryByText(/两步额度用完了/)).not.toBeInTheDocument();
+  click(/返回原棋盘/);
+  expect(read()).toEqual(original);
+  fireEvent.click(screen.getByText(/斜向会签练习 · 无需通关/));
+  click('越忙越快 · 固定 2 步题');
+  for (let i = 0; i < 3; i++) fireEvent.click(cell(0));
+  expect(cell(1)).not.toBeDisabled();
+  expect(screen.queryByText(/本轮还可走/)).not.toBeInTheDocument();
+});

@@ -25,6 +25,7 @@ type PracticeReturnPoint = {
   showDistance: boolean;
   preview: number | null;
   referenceMove: number | null;
+  limited: boolean;
 };
 
 export default function Game() {
@@ -58,6 +59,7 @@ export default function Game() {
   const [showDistance, setShowDistance] = useState(false);
   const [preview, setPreview] = useState<number | null>(null);
   const [referenceMove, setReferenceMove] = useState<number | null>(null);
+  const [limited, setLimited] = useState(false);
   const [practiceReturn, setPracticeReturn] = useState<PracticeReturnPoint | null>(null);
   const focusBoard = useRef(false);
   const result = useRef<HTMLDivElement | null>(null);
@@ -75,6 +77,10 @@ export default function Game() {
   const audit = diagonal && overtime !== null && isAuditBoard(overtime);
   const singleRow = diagonal && overtime !== null && isSingleRowBoard(overtime);
   const busy = diagonal && overtime !== null && isBusyBoard(overtime);
+  const stepLimit = 2;
+  const budget = busy && limited;
+  const exhausted = budget && history.length >= stepLimit;
+  const stopped = won || exhausted;
   const canGroup = audit || singleRow;
   const showAuditMarks = canGroup && auditMarks;
   const auditA = showAuditMarks ? board.filter((active, index) => active && auditGroup(index) === 0).length : 0;
@@ -128,6 +134,7 @@ export default function Game() {
     setBoard(nextBoard); setHistory([]); setFuture([]); setHint(null); clearRehearsal(); focusBoard.current = true;
   }
   function startDaily(date: string) {
+    setLimited(false);
     setAuditMarks(false);
     setPracticeReturn(null);
     const next = dailyBoard(date);
@@ -136,11 +143,13 @@ export default function Game() {
     setOvertime(next); resetBoard(next);
   }
   function play(index: number) {
+    if (stopped) return false;
     const next = rules.toggle(board, index);
     const clearsBoard = !next.some(Boolean);
-    focusResult.current = clearsBoard;
+    const endsAttempt = clearsBoard || (budget && history.length + 1 >= stepLimit);
+    focusResult.current = endsAttempt;
     setFuture([]); setHistory([...history, board]); setBoard(next); setHint(null); clearRehearsal();
-    return clearsBoard;
+    return endsAttempt;
   }
   function undo(trigger: HTMLButtonElement) {
     if (history.length === 1 && document.activeElement === trigger) {
@@ -150,16 +159,19 @@ export default function Game() {
     setHistory(history.slice(0, -1)); setHint(null); clearRehearsal();
   }
   function redo(trigger: HTMLButtonElement) {
+    if (exhausted) return;
     const next = future[future.length - 1];
     const clearsBoard = !next.some(Boolean);
-    // A winning redo always announces the result instead of moving to Undo.
-    if (!clearsBoard && future.length === 1 && document.activeElement === trigger) {
+    const endsAttempt = clearsBoard || (budget && history.length + 1 >= stepLimit);
+    // A completed attempt announces the result instead of moving to Undo.
+    if (!endsAttempt && future.length === 1 && document.activeElement === trigger) {
       historyFocus.current = { from: trigger, to: 'undo' };
     }
     setHistory([...history, board]); setBoard(next); setFuture(future.slice(0, -1));
-    setHint(null); clearRehearsal(); focusResult.current = clearsBoard;
+    setHint(null); clearRehearsal(); focusResult.current = endsAttempt;
   }
   function restart(next = level) {
+    setLimited(false);
     setAuditMarks(false);
     setPracticeReturn(null);
     setClaimedDate(undefined);
@@ -172,25 +184,28 @@ export default function Game() {
     loadOvertime(mode, next);
   }
   function loadOvertime(mode: 'standard' | 'copy' | 'diagonal', next: boolean[]) {
+    setLimited(false);
     setAuditMarks(false);
     setClaimedDate(undefined);
     setCopyAll(mode === 'copy'); setDiagonal(mode === 'diagonal'); setOvertime(next); resetBoard(next);
   }
-  function startDiagonalPractice(hard: boolean, fixedBoard?: boolean[]) {
-    if (!practiceReturn) setPracticeReturn({ game: currentGame, future, showDistance, preview, referenceMove });
+  function startDiagonalPractice(hard: boolean, fixedBoard?: boolean[], withBudget = false) {
+    if (!practiceReturn) setPracticeReturn({ game: currentGame, future, showDistance, preview, referenceMove, limited });
     if (practicePanel.current) practicePanel.current.open = false;
     setLevel(levels.length - 1); setChallenging(hard);
-    if (fixedBoard) loadOvertime('diagonal', fixedBoard);
+    if (fixedBoard) { loadOvertime('diagonal', fixedBoard); setLimited(withBudget); }
     else drawOvertime('diagonal', hard);
   }
   function exitDiagonalPractice() {
     if (!practiceReturn) return;
     restoreGame(practiceReturn.game, practiceReturn.future);
+    setLimited(practiceReturn.limited);
     setShowDistance(practiceReturn.showDistance);
     setPreview(practiceReturn.preview);
     setReferenceMove(practiceReturn.referenceMove);
   }
   function restoreGame(saved: GameSnapshot, redoHistory: boolean[][] = []) {
+    setLimited(false);
     setAuditMarks(false);
     setPracticeReturn(null);
     setClaimedDate(saved.claimedDate);
@@ -219,6 +234,7 @@ export default function Game() {
               <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(true, auditBoard())}>全局审计 · 固定 6 步题</button>
               <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(true, singleRowBoard())}>只剩一行 · 固定 6 步题</button>
               <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(false, busyBoard())}>越忙越快 · 固定 2 步题</button>
+              <button aria-describedby="practice-warning" onClick={() => startDiagonalPractice(false, busyBoard(), true)}>越忙越快 · 两步限额</button>
               <button onClick={() => saveHeading.current?.focus()}>先去留档 ↓</button>
             </div>
             <DiagonalPrediction onStart={() => startDiagonalPractice(true, singleRowBoard())} />
@@ -267,13 +283,14 @@ export default function Game() {
               {board.map((active, index) => {
                 const changes = previewBoard !== null && previewBoard[index] !== active;
                 const group = showAuditMarks ? (auditGroup(index) === 0 ? 'A' : 'B') : null;
-                return <button key={index} ref={el => { cells.current[index] = el; }} onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) { event.preventDefault(); cells.current[adjacentCell(index, event.key)]?.focus(); } }} className={`task-cell ${active ? 'task-active' : ''} ${hint === index ? 'task-hint' : ''} ${changes ? 'task-preview' : ''} ${preview === index ? 'task-preview-origin' : ''}`} aria-label={`第${Math.floor(index / SIZE) + 1}行第${index % SIZE + 1}列：${active ? '待办' : '空'}${hint === index ? '，建议点击' : ''}${changes ? `，演练后：${active ? '空' : '待办'}` : ''}${preview === index ? '，演练起点' : ''}${group ? `，${group} 组` : ''}`} aria-pressed={active} disabled={won} onClick={() => { if (rehearsing) { setPreview(index); setHint(null); } else play(index); }}><span aria-hidden="true">{preview === index ? '◎' : active ? '▣' : '·'}</span><small>{changes ? (active ? '待办→空' : '空→待办') : active ? '待办' : '空'}</small>{group && <i className="audit-mark" aria-hidden="true">{group}</i>}</button>;
+                return <button key={index} ref={el => { cells.current[index] = el; }} onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) { event.preventDefault(); cells.current[adjacentCell(index, event.key)]?.focus(); } }} className={`task-cell ${active ? 'task-active' : ''} ${hint === index ? 'task-hint' : ''} ${changes ? 'task-preview' : ''} ${preview === index ? 'task-preview-origin' : ''}`} aria-label={`第${Math.floor(index / SIZE) + 1}行第${index % SIZE + 1}列：${active ? '待办' : '空'}${hint === index ? '，建议点击' : ''}${changes ? `，演练后：${active ? '空' : '待办'}` : ''}${preview === index ? '，演练起点' : ''}${group ? `，${group} 组` : ''}`} aria-pressed={active} disabled={stopped} onClick={() => { if (rehearsing) { setPreview(index); setHint(null); } else play(index); }}><span aria-hidden="true">{preview === index ? '◎' : active ? '▣' : '·'}</span><small>{changes ? (active ? '待办→空' : '空→待办') : active ? '待办' : '空'}</small>{group && <i className="audit-mark" aria-hidden="true">{group}</i>}</button>;
               })}
             </div>
+            {budget && <p className="hint-message">本轮还可走 {Math.max(0, stepLimit - history.length)} 步，撤销退回一步额度。</p>}
             <div className="game-controls"><span>已操作 <strong>{history.length}</strong> 次</span>
               <button ref={undoButton} disabled={!history.length} onClick={event => undo(event.currentTarget)}>撤销</button>
-              <button ref={redoButton} disabled={!future.length} onClick={event => redo(event.currentTarget)}>重做</button>
-              <button disabled={won} onClick={() => { setHint(rules.solve(board)?.[0] ?? null); setPreview(null); }}>求助同事</button>
+              <button ref={redoButton} disabled={!future.length || exhausted} onClick={event => redo(event.currentTarget)}>重做</button>
+              <button disabled={stopped} onClick={() => { setHint(rules.solve(board)?.[0] ?? null); setPreview(null); }}>求助同事</button>
               <button onClick={() => resetBoard((overtime ?? initialBoard(level)).slice())}>重开本关</button>
             </div>
             {claimedDate && overtime && <details key={claimedDate} className="game-receipt game-paper">
@@ -289,16 +306,16 @@ export default function Game() {
               setRehearsing(true); setPreview(hint); setHint(null);
             }}>演练建议一步</button>}
             <div className="game-rehearsal">
-              <button aria-pressed={rehearsing} disabled={won} onClick={() => { setRehearsing(!rehearsing); clearRehearsal(); setHint(null); }}>演练模式</button>
+              <button aria-pressed={rehearsing} disabled={stopped} onClick={() => { setRehearsing(!rehearsing); clearRehearsal(); setHint(null); }}>演练模式</button>
               <p id="rehearsal-help">{rehearsing ? '预览不计步。可记下一步作对照，再选另一格比较，两步都不会自动执行。' : '怕越忙越乱？开启演练，先看一步会发生什么。'}</p>
-              {rehearsing && !won && <label className="rehearsal-distance"><input type="checkbox" checked={showDistance} onChange={event => setShowDistance(event.target.checked)} /> 显示最少还要几步</label>}
+              {rehearsing && !stopped && <label className="rehearsal-distance"><input type="checkbox" checked={showDistance} onChange={event => setShowDistance(event.target.checked)} /> 显示最少还要几步</label>}
               <p ref={rehearsalSummary} className="rehearsal-status" role="status" aria-atomic="true" tabIndex={-1}>
-                {previewBoard && preview !== null ? `演练${moveLabel(preview)}：待办 ${remaining} → ${previewBoard.filter(Boolean).length} 项。${distance !== undefined && nextDistance !== undefined ? `最少还需 ${distance} → ${nextDistance} 步（走出这一步后）。` : ''}${previewBoard.some(Boolean) ? '这只是预览，待办尚未改变。' : '执行这一步即可下班！'}` : rehearsing && !won ? '点击棋盘选一步，◎ 标记演练起点。' : ''}
+                {previewBoard && preview !== null ? `演练${moveLabel(preview)}：待办 ${remaining} → ${previewBoard.filter(Boolean).length} 项。${distance !== undefined && nextDistance !== undefined ? `最少还需 ${distance} → ${nextDistance} 步（走出这一步后）。` : ''}${previewBoard.some(Boolean) ? '这只是预览，待办尚未改变。' : '执行这一步即可下班！'}` : rehearsing && !stopped ? '点击棋盘选一步，◎ 标记演练起点。' : ''}
                 {referenceMove !== null && referenceBoard && <span className="rehearsal-reference">
                   {`对照步（${moveLabel(referenceMove)}）：剩 ${referenceBoard.filter(Boolean).length} 项待办${referenceDistance === undefined ? '' : `，最少还需 ${referenceDistance} 步`}。${preview === null || preview === referenceMove ? '再选另一格比较。' : '两步各自从当前棋盘试走。'}`}
                 </span>}
               </p>
-              {rehearsing && !won && <div className="rehearsal-actions">
+              {rehearsing && !stopped && <div className="rehearsal-actions">
                 <button disabled={preview === null} onClick={() => { if (preview !== null) { const index = preview; if (!play(index)) cells.current[index]?.focus(); } }}>执行这一步</button>
                 <button disabled={preview === null && referenceMove === null} onClick={() => { const index = preview ?? referenceMove; clearRehearsal(); if (index !== null) cells.current[index]?.focus(); }}>取消演练</button>
                 <button disabled={preview === null} onClick={() => { if (preview !== null) { setReferenceMove(preview); cells.current[preview]?.focus(); } }}>记为对照步</button>
@@ -312,7 +329,7 @@ export default function Game() {
             {busy && !won && <details className="game-audit-clue"><summary>越忙越快 · 思路提示</summary><p>待办变少，不一定离下班更近。用「演练模式」比较一步之后的待办数和最少剩余步数，不用真的走。</p></details>}
             {audit && !won && <details className="game-audit-clue"><summary>审计思路提示</summary><p>把棋盘想成黑白相间的棋盘：斜线上的格子与起点同色，两种颜色可以分开考虑。开启棋盘上方的「分组审计」，就能用 A／B 标记看清哪一组还没清空。</p></details>}
             <ul><li>亮格是待办，暗格是虚无。</li><li>{diagonal ? '空格也能点，隔着格子的斜线同事也受影响。' : copyAll ? '空格也能点，一次翻转七格。' : '空格也能点，邻居也会变。'}</li><li>无倒计时，可无限撤销。</li></ul>
-            <div ref={result} tabIndex={-1} className="game-result" role="status" aria-atomic="true">{won ? (overtime ? `${diagonal || copyAll ? bonusName : '临时待办'}已清空！${history.length} 次操作后，你再次获得了下班资格。` : final ? `全部 ${levels.length} 关通关！你用 ${history.length} 次操作完成最后一关。获封「首席虚无官」。` : `本关已清空！你用 ${history.length} 次操作，成功创造了零价值。`) : `还有 ${remaining} 项待办。真实产出：始终为 0。`}</div>
+            <div ref={result} tabIndex={-1} className="game-result" role="status" aria-atomic="true">{won ? (overtime ? `${diagonal || copyAll ? bonusName : '临时待办'}已清空！${history.length} 次操作后，你再次获得了下班资格。` : final ? `全部 ${levels.length} 关通关！你用 ${history.length} 次操作完成最后一关。获封「首席虚无官」。` : `本关已清空！你用 ${history.length} 次操作，成功创造了零价值。`) : exhausted ? `两步额度用完了，还剩 ${remaining} 项待办。撤销一步或重开本关。` : `还有 ${remaining} 项待办。真实产出：始终为 0。`}</div>
             {won && optimal !== undefined && <p className="game-score" role="status">{history.length === optimal ? `完美摸鱼：${optimal} 步，已达到本关最少步数！` : `本关最少 ${optimal} 步，你用了 ${history.length} 步。重开试试更快下班？`} 提示可用，撤销不计入步数。</p>}
             {dailyBest !== undefined && <p className="game-score">本次打开页面的同题纪录：{dailyBest} 步。{won && history.length > dailyBest ? `这次比纪录多 ${history.length - dailyBest} 步。` : !won ? '试试少做几步，早点下班。' : ''}</p>}
             {won && claimedDate && optimal !== undefined && <details className="game-receipt">
