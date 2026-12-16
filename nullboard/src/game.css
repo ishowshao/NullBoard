@@ -103,3 +103,8 @@
 .game-stamp-invite label { color: #bcc8bf; }
 .game-stamp-invite textarea { min-height: 44px; overflow-wrap: anywhere; resize: vertical; }
 .game-stamp-invite textarea:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+.game-committee .game-board-panel { max-width: 370px; padding: 16px; }
+.game-committee .mini-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.game-committee .mini-result { margin: 12px 0; color: #d9f780; }
+.game-committee .mini-result:focus { outline: 2px solid #d9f780; outline-offset: 4px; }
