@@ -46,3 +46,46 @@ test('the committee plays independently, with focus, reset and no main-board or 
   expect(localStorage.getItem(SAVE_KEY)).toBe(saved);
   localStorage.removeItem(SAVE_KEY);
 });
+
+function startCommittee() {
+  render(<Game />);
+  fireEvent.click(screen.getByText('缩编委员会 · 3×3 全员抄送'));
+  fireEvent.click(screen.getByRole('button', { name: '开始缩编小局' }));
+  const mini = within(screen.getByRole('region', { name: '缩编小棋盘' }));
+  const cell = (i: number) => mini.getByRole('button', { name: new RegExp(`小局第 ${Math.floor(i / 3) + 1} 行第 ${i % 3 + 1} 列`) });
+  return { mini, cell, play: (moves: number[]) => moves.forEach(i => fireEvent.click(cell(i))) };
+}
+
+test('a three-move clear can replay with three different people, without silently starting', () => {
+  const { mini, cell, play } = startCommittee();
+  play([0, 1, 6]);
+  expect(mini.getByRole('status')).toHaveTextContent('已清空');
+  fireEvent.click(mini.getByRole('button', { name: '换一批人' }));
+  [0, 1, 6].forEach(i => expect(cell(i)).toBeDisabled());
+  expect(cell(2)).toHaveFocus();
+  fireEvent.keyDown(cell(2), { key: 'ArrowLeft' });
+  expect(cell(2)).toHaveFocus();
+  play([0, 2, 3, 5]);
+  expect(mini.getByRole('status')).toHaveTextContent('三步用完');
+  expect(mini.getByRole('status')).toHaveFocus();
+  expect(cell(8)).toBeDisabled();
+  fireEvent.click(mini.getByRole('button', { name: '撤销小局一步' }));
+  expect(cell(8)).toBeEnabled();
+  expect(cell(0)).toBeDisabled();
+  fireEvent.click(mini.getByRole('button', { name: '重开换人挑战' }));
+  expect(cell(2)).toHaveFocus();
+  play([3, 4, 7]);
+  expect(mini.getByRole('status')).toHaveTextContent('两批人都下班了！用时 3 步。');
+  expect(mini.queryByRole('button', { name: '换一批人' })).not.toBeInTheDocument();
+  fireEvent.click(mini.getByRole('button', { name: '回到第一轮' }));
+  expect(cell(0)).toHaveFocus();
+  expect(cell(0)).toBeEnabled();
+});
+
+test('a solution without a disjoint second team never offers an impossible replay', () => {
+  const { mini, play } = startCommittee();
+  play([0, 4, 8]);
+  expect(mini.getByRole('status')).toHaveTextContent('已清空');
+  expect(mini.queryByRole('button', { name: '换一批人' })).not.toBeInTheDocument();
+  expect(mini.getByText(/剩下的人无法三步清空/)).toBeInTheDocument();
+});
