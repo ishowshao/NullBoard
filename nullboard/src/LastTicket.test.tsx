@@ -1,0 +1,50 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import Game from './Game';
+import { solveCopyAll, toggleCopyAll } from './game';
+import { LAST_TICKET_CELL } from './LastTicket';
+import { SAVE_KEY } from './gameSave';
+
+test('a one-ticket board needs seven unique presses and every opening adds work', () => {
+  const board = Array.from({ length: 16 }, (_, i) => i === LAST_TICKET_CELL);
+  const solution = solveCopyAll(board)!;
+  expect(solution).toHaveLength(7);
+  expect(new Set(solution).size).toBe(7);
+  expect(solution.reduce(toggleCopyAll, board).some(Boolean)).toBe(false);
+  expect(board.every((_, i) => toggleCopyAll(board, i).filter(Boolean).length > 1)).toBe(true);
+});
+
+test('the seven-move ticket locks, refunds undo, and leaves main redo and save untouched', () => {
+  localStorage.removeItem(SAVE_KEY);
+  render(<Game />);
+  const main = screen.getAllByRole('button', { name: /^第\d行第\d列/ });
+  fireEvent.click(main[0]);
+  fireEvent.click(screen.getByRole('button', { name: '撤销' }));
+  fireEvent.click(screen.getByRole('button', { name: '保存当前局' }));
+  const saved = localStorage.getItem(SAVE_KEY);
+  const before = main.map(cell => cell.getAttribute('aria-pressed'));
+  fireEvent.click(screen.getByText('最后一张工单 · 七步下班'));
+  const start = () => screen.getByRole('button', { name: '接下最后一张工单' });
+  expect(screen.queryByRole('region', { name: '最后一张工单棋盘' })).not.toBeInTheDocument();
+  fireEvent.click(start());
+  const panel = within(screen.getByRole('region', { name: '最后一张工单棋盘' }));
+  const cells = panel.getAllByRole('button', { name: /^工单第/ });
+  expect(cells[0]).toHaveFocus();
+  fireEvent.keyDown(cells[0], { key: 'ArrowDown' });
+  expect(cells[4]).toHaveFocus();
+  for (let i = 0; i < 7; i++) fireEvent.click(cells[0]);
+  expect(panel.getByRole('status')).toHaveTextContent('七步用完');
+  expect(panel.getByRole('status')).toHaveFocus();
+  expect(cells[0]).toBeDisabled();
+  fireEvent.click(panel.getByRole('button', { name: '撤销工单一步' }));
+  expect(cells[0]).toBeEnabled();
+  expect(panel.getByRole('status')).toHaveTextContent('剩 1 步');
+  fireEvent.click(panel.getByRole('button', { name: '重开工单' }));
+  solveCopyAll(cells.map(cell => cell.getAttribute('aria-pressed') === 'true'))!.forEach(i => fireEvent.click(cells[i]));
+  expect(panel.getByRole('status')).toHaveTextContent('最后一张工单已关闭，用了 7 步。');
+  fireEvent.click(panel.getByRole('button', { name: '退出工单' }));
+  expect(start()).toHaveFocus();
+  expect(main.map(cell => cell.getAttribute('aria-pressed'))).toEqual(before);
+  expect(screen.getByRole('button', { name: '重做' })).toBeEnabled();
+  expect(localStorage.getItem(SAVE_KEY)).toBe(saved);
+  localStorage.removeItem(SAVE_KEY);
+});
