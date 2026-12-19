@@ -1,6 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { adjacentCell, SIZE, toggleCopyAll } from './game';
 
+import QueueLimit from './QueueLimit';
+
 export const LAST_TICKET_CELL = 5;
 const BUDGET = 7;
 const initial = Array.from({ length: SIZE * SIZE }, (_, i) => i === LAST_TICKET_CELL);
@@ -61,5 +63,6 @@ export default function LastTicket() {
           <button onClick={() => { nextFocus.current = 'entry'; setPath(null); }}>退出工单</button>
         </div>
       </section>}
+    <QueueLimit />
   </details>;
 }
