@@ -7,7 +7,7 @@ export const LAST_TICKET_CELL = 5;
 const BUDGET = 7;
 const initial = Array.from({ length: SIZE * SIZE }, (_, i) => i === LAST_TICKET_CELL);
 
-export default function LastTicket() {
+export default function LastTicket({ showQueue = true }: { showQueue?: boolean }) {
   const [path, setPath] = useState<number[] | null>(null);
   const startButton = useRef<HTMLButtonElement>(null);
   const cells = useRef<(HTMLButtonElement | null)[]>([]);
@@ -63,6 +63,6 @@ export default function LastTicket() {
           <button onClick={() => { nextFocus.current = 'entry'; setPath(null); }}>退出工单</button>
         </div>
       </section>}
-    <QueueLimit />
+    {showQueue && <QueueLimit />}
   </details>;
 }

@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { adjacentCell, SIZE, toggleCopyAll } from './game';
+import { fixedChallengeUrls } from './stampShare';
 
 export const QUEUE_BOARD = Array.from({ length: SIZE * SIZE }, (_, i) => Boolean(0x016b & (1 << i)));
 export const QUEUE_CAP = 7;
@@ -7,7 +8,7 @@ type Mode = 'fast' | 'capped';
 const MODE_NAME = { fast: '最快清空', capped: '待办上限 7 项' } as const;
 const count = (board: boolean[]) => board.filter(Boolean).length;
 
-export default function QueueLimit() {
+export default function QueueLimit({ invited = false }: { invited?: boolean }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [history, setHistory] = useState<boolean[][]>([QUEUE_BOARD]);
   const [notice, setNotice] = useState('');
@@ -35,8 +36,7 @@ export default function QueueLimit() {
     setNotice('');
   }
 
-  return <details className="queue-limit">
-    <summary>待办熔断 · 同题双挑战</summary>
+  const content = <>
     <p id="queue-limit-rule">同一张全员抄送棋盘。最快清空只需 6 步；若全程最多 7 项待办，最少要 8 步。切换目标会重开小局，不动原局。</p>
     {mode === null ? <div className="practice-actions">
       <button ref={start} onClick={() => begin('fast')}>挑战最快清空</button>
@@ -80,5 +80,19 @@ export default function QueueLimit() {
         <button onClick={() => { nextFocus.current = 'entry'; setMode(null); }}>退出熔断</button>
       </div>
     </section>}
+    <details className="game-receipt">
+      <summary>邀请朋友玩「待办熔断」</summary>
+      <label htmlFor="queue-invite-url">待办熔断同题链接（手动复制）</label>
+      <textarea id="queue-invite-url" readOnly rows={2} value={fixedChallengeUrls.queue}
+        onFocus={event => event.currentTarget.select()} />
+    </details>
+  </>;
+
+  return invited ? <section className="game-practice queue-limit" aria-labelledby="queue-invite-title">
+    <h2 id="queue-invite-title">同题挑战 · 待办熔断</h2>
+    {content}
+  </section> : <details className="queue-limit">
+    <summary>待办熔断 · 同题双挑战</summary>
+    {content}
   </details>;
 }

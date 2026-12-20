@@ -1,11 +1,12 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import Game from './Game';
+import { QUEUE_BOARD } from './QueueLimit';
 import { auditBoard, stampBoard, diagonalRules } from './diagonal';
 import { SAVE_KEY } from './gameSave';
 import { fixedChallengeUrls, sharedFixedChallenge } from './stampShare';
 
-const { stamp: stampChallengeUrl, audit: auditChallengeUrl } = fixedChallengeUrls;
+const { stamp: stampChallengeUrl, audit: auditChallengeUrl, queue: queueChallengeUrl } = fixedChallengeUrls;
 
 const cell = (i: number) => screen.getByRole('button', { name: new RegExp(`第${Math.floor(i / 4) + 1}行第${i % 4 + 1}列`) });
 const read = () => Array.from({ length: 16 }, (_, i) => cell(i).getAttribute('aria-pressed') === 'true');
@@ -18,6 +19,9 @@ afterEach(() => {
 test('only a single exact supported query selects the corresponding fixed puzzle', () => {
   expect(sharedFixedChallenge(new URL(stampChallengeUrl).search)).toBe('stamp');
   expect(sharedFixedChallenge(new URL(auditChallengeUrl).search)).toBe('audit');
+  expect(sharedFixedChallenge(new URL(queueChallengeUrl).search)).toBe('queue');
+  expect(sharedFixedChallenge('?challenge=queue&challenge=queue')).toBeUndefined();
+  expect(sharedFixedChallenge('?challenge=queue&challenge=audit')).toBeUndefined();
   for (const query of ['', '?challenge=', '?challenge=STAMP', '?challenge=other', '?challenge=stamp&challenge=stamp', '?challenge=stamp&challenge=other', '?challenge=audit&challenge=stamp', '?challenge=audit&challenge=audit']) {
     expect(sharedFixedChallenge(query)).toBeUndefined();
   }
@@ -87,12 +91,13 @@ test('invitation waits for consent, then can share a result and restore the rehe
   expect(window.localStorage.getItem(SAVE_KEY)).toBe(saved);
 });
 
-test.each(['stamp', 'audit'])('a valid dated invitation takes precedence over %s and keeps its published grid', challenge => {
+test.each(['stamp', 'audit', 'queue'])('a valid dated invitation takes precedence over %s and keeps its published grid', challenge => {
   const date = '2026-11-12';
   window.history.replaceState({}, '', `/NullBoard/?daily=${date}&challenge=${challenge}`);
   render(<Game />);
   expect(screen.queryByRole('heading', { name: '同题挑战 · 公章作废' })).not.toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: '同题挑战 · 全局审计' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: '同题挑战 · 待办熔断' })).not.toBeInTheDocument();
   expect(screen.getByRole('heading', { name: `同题挑战 · ${date}` })).toBeInTheDocument();
   click(/领取同一份待办/);
   const published = 0x64ef; // Row-major, bit zero is top left.
@@ -146,4 +151,42 @@ test('the audit link opens the same six-move puzzle and the receipt follows an a
   expect(read()).toEqual(before);
   expect(screen.getByRole('button', { name: '重做' })).toBeEnabled();
   expect(window.localStorage.getItem(SAVE_KEY)).toBe(saved);
+});
+
+test('the queue link waits for a goal, reuses the same grid and leaves progress alone', () => {
+  window.history.replaceState({}, '', '/NullBoard/' + new URL(queueChallengeUrl).search);
+  render(<Game />);
+  expect(screen.getByRole('heading', { name: '同题挑战 · 待办熔断' })).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: '待办熔断棋盘' })).not.toBeInTheDocument();
+  fireEvent.click(cell(0));
+  fireEvent.click(cell(1));
+  click('撤销');
+  click('保存当前局');
+  const original = read();
+  const saved = window.localStorage.getItem(SAVE_KEY);
+  click('挑战待办上限');
+  const queue = screen.getAllByRole('button', { name: /^熔断第 / });
+  expect(queue.map(button => button.getAttribute('aria-pressed') === 'true')).toEqual(QUEUE_BOARD);
+  expect(queue[0]).toHaveFocus();
+  click('换目标：最快清空');
+  expect(screen.getByText('当前目标：最快清空')).toBeInTheDocument();
+  click('退出熔断');
+  expect(screen.getByRole('button', { name: '挑战最快清空' })).toHaveFocus();
+  expect(screen.queryByRole('region', { name: '待办熔断棋盘' })).not.toBeInTheDocument();
+  expect(read()).toEqual(original);
+  expect(screen.getByRole('button', { name: '重做' })).toBeEnabled();
+  expect(window.localStorage.getItem(SAVE_KEY)).toBe(saved);
+});
+
+test('the nested queue puzzle exposes a selectable invite without starting it', () => {
+  render(<Game />);
+  fireEvent.click(screen.getByText('最后一张工单 · 七步下班'));
+  fireEvent.click(screen.getByText('待办熔断 · 同题双挑战'));
+  fireEvent.click(screen.getByText('邀请朋友玩「待办熔断」'));
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox', { name: '待办熔断同题链接（手动复制）' });
+  fireEvent.focus(field);
+  expect(field).toHaveValue(queueChallengeUrl);
+  expect(field).toHaveAttribute('readonly');
+  expect(field.selectionEnd).toBe(queueChallengeUrl.length);
+  expect(screen.queryByRole('region', { name: '待办熔断棋盘' })).not.toBeInTheDocument();
 });
