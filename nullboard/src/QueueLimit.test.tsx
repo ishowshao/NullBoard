@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import Game from './Game';
 import { toggleCopyAll } from './game';
 import { SAVE_KEY } from './gameSave';
-import { QUEUE_BOARD } from './QueueLimit';
+import { QUEUE_BOARD, QUEUE_CAP } from './QueueLimit';
 
 function solve(cap: number) {
   const key = (board: boolean[]) => board.reduce((mask, on, i) => on ? mask | (1 << i) : mask, 0);
@@ -72,4 +72,57 @@ test('queue limit refuses over-cap presses, allows both routes, and preserves th
   expect(screen.getByRole('button', { name: '重做' })).toBeEnabled();
   expect(localStorage.getItem(SAVE_KEY)).toBe(saved);
   localStorage.removeItem(SAVE_KEY);
+});
+
+test('invited queue explains its rule and previews cap or move without touching history', () => {
+  window.history.replaceState({}, '', '/NullBoard/?challenge=queue');
+  try {
+    render(<Game />);
+    const rule = screen.getByText(/点任意格，翻转它所在的整行和整列/);
+    expect(rule).toBeVisible();
+    expect(screen.queryByRole('region', { name: '待办熔断棋盘' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '挑战待办上限' }));
+    const region = screen.getByRole('region', { name: '待办熔断棋盘' });
+    expect(region).toHaveAccessibleDescription(/交点只翻一次/);
+    const panel = within(region);
+    const button = (name: string) => panel.getByRole('button', { name });
+    const cells = panel.getAllByRole('button', { name: /^熔断第/ });
+    const board = () => cells.map(cell => cell.getAttribute('aria-pressed') === 'true');
+    const peaks = () => panel.getByRole('status');
+    const available = QUEUE_BOARD.map((_, i) => toggleCopyAll(QUEUE_BOARD, i).filter(Boolean).length);
+    const blocked = available.findIndex(n => n > QUEUE_CAP);
+    const allowed = available.findIndex(n => n <= QUEUE_CAP);
+    fireEvent.click(button('熔断演练'));
+    fireEvent.click(cells[blocked], { detail: 0 });
+    expect(peaks()).toHaveFocus();
+    expect(peaks()).toHaveTextContent(/已用 0 步.*峰值 6.*超过 7 项/);
+    expect(board()).toEqual(QUEUE_BOARD);
+    expect(cells.filter(cell => cell.classList.contains('task-preview'))).toHaveLength(7);
+    expect(button('执行熔断这一步')).toBeDisabled();
+    fireEvent.click(button('取消熔断演练'));
+    expect(cells[blocked]).toHaveFocus();
+    expect(board()).toEqual(QUEUE_BOARD);
+    fireEvent.click(cells[allowed]);
+    expect(peaks()).toHaveTextContent(/已用 0 步.*尚未计步/);
+    fireEvent.click(button('执行熔断这一步'));
+    expect(board()).toEqual(toggleCopyAll(QUEUE_BOARD, allowed));
+    expect(cells[allowed]).toHaveFocus();
+    expect(peaks()).toHaveTextContent('已用 1 步');
+    fireEvent.click(cells[blocked]);
+    fireEvent.click(button('撤销熔断一步'));
+    expect(board()).toEqual(QUEUE_BOARD);
+    expect(peaks()).not.toHaveTextContent('演练：');
+    fireEvent.click(cells[blocked]);
+    fireEvent.click(button('换目标：最快清空'));
+    expect(peaks()).not.toHaveTextContent('演练：');
+    fireEvent.click(cells[blocked]);
+    expect(button('执行熔断这一步')).toBeEnabled();
+    fireEvent.click(button('执行熔断这一步'));
+    expect(peaks()).toHaveTextContent(`已用 1 步 · 峰值 ${available[blocked]} 项`);
+    fireEvent.click(button('退出熔断'));
+    fireEvent.click(screen.getByRole('button', { name: '挑战待办上限' }));
+    expect(screen.getByRole('button', { name: '熔断演练' })).toHaveAttribute('aria-pressed', 'false');
+  } finally {
+    window.history.replaceState({}, '', '/');
+  }
 });

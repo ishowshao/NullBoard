@@ -112,3 +112,7 @@
 .queue-limit { margin-top: 12px; border-top: 1px dashed #526257; }
 .queue-limit .mini-result { margin: 12px 0 0; color: #d9f780; }
 .queue-limit .mini-result:focus { outline: 2px solid #d9f780; outline-offset: 4px; }
+
+.queue-rehearsal { margin: 8px 0; }
+.queue-rehearsal button[aria-pressed="true"] { background: #d9f780; color: #24351b; }
+.queue-rehearsal button:disabled { opacity: .55; }
