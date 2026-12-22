@@ -3,6 +3,7 @@ import App from './App';
 import Committee from './Committee';
 import LastTicket from './LastTicket';
 import QueueLimit from './QueueLimit';
+import DepartmentShift from './DepartmentShift';
 import GameSave from './GameSave';
 import DailyChallenge from './DailyChallenge';
 import DiagonalPrediction from './DiagonalPrediction';
@@ -56,6 +57,7 @@ export default function Game() {
   const [fixedInvitation, setFixedInvitation] = useState(() =>
     sharedDate ? undefined : sharedFixedChallenge(window.location.search));
   const invitesQueue = fixedInvitation === 'queue';
+  const invitesDepartment = fixedInvitation === 'department';
   const invitesAudit = fixedInvitation === 'audit';
   const invitationName = invitesAudit ? '全局审计' : '公章作废';
   const [auditMarks, setAuditMarks] = useState(false);
@@ -266,7 +268,8 @@ export default function Game() {
           }}>领取同一份待办 →</button>
         </section>}
         {invitesQueue && <QueueLimit invited />}
-        {fixedInvitation && !invitesQueue && <section className="game-daily" aria-labelledby="shared-fixed-title">
+        {invitesDepartment && <DepartmentShift invited />}
+        {fixedInvitation && !invitesQueue && !invitesDepartment && <section className="game-daily" aria-labelledby="shared-fixed-title">
           <div><h2 id="shared-fixed-title">同题挑战 · {invitationName}</h2>
             <p id="shared-fixed-warning">{invitesAudit
               ? '16 项待办全部亮起，用斜向会签最少 6 步清空。'
@@ -366,8 +369,9 @@ export default function Game() {
         <DailyChallenge onStart={startDaily} headingRef={dailyHeading} onBackToBoard={() => boardPanel.current?.focus()} onGoToSave={() => saveHeading.current?.focus()} />
         <Committee />
         <LastTicket showQueue={!invitesQueue} />
+        {!invitesDepartment && <DepartmentShift />}
         <GameSave game={currentGame} onRestore={saved => restoreGame(saved)} headingRef={saveHeading} onGoToDaily={() => dailyHeading.current?.focus()} />
-        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>更新 · 2026.12.21</span></footer>
+        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>更新 · 2026.12.22</span></footer>
       </div>
     </main>
   );
