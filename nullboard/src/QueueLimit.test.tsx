@@ -39,7 +39,7 @@ test('queue limit refuses over-cap presses, allows both routes, and preserves th
   const saved = localStorage.getItem(SAVE_KEY);
   const before = main.map(cell => cell.getAttribute('aria-pressed'));
   fireEvent.click(screen.getByText('最后一张工单 · 七步下班'));
-  fireEvent.click(screen.getByText('待办熔断 · 同题双挑战'));
+  fireEvent.click(screen.getByText('待办熔断 · 同题三挑战'));
   fireEvent.click(screen.getByRole('button', { name: '挑战待办上限' }));
   const panel = within(screen.getByRole('region', { name: '待办熔断棋盘' }));
   const cells = panel.getAllByRole('button', { name: /^熔断第/ });
@@ -122,6 +122,57 @@ test('invited queue explains its rule and previews cap or move without touching 
     fireEvent.click(button('退出熔断'));
     fireEvent.click(screen.getByRole('button', { name: '挑战待办上限' }));
     expect(screen.getByRole('button', { name: '熔断演练' })).toHaveAttribute('aria-pressed', 'false');
+  } finally {
+    window.history.replaceState({}, '', '/');
+  }
+});
+
+test('six-step low-peak challenge enforces both limits, recovers through undo, and rewards the optimal route', () => {
+  window.history.replaceState({}, '', '/NullBoard/?challenge=queue');
+  try {
+    render(<Game />);
+    fireEvent.click(screen.getByRole('button', { name: '挑战六步低峰' }));
+    const panel = within(screen.getByRole('region', { name: '待办熔断棋盘' }));
+    const button = (name: string) => panel.getByRole('button', { name });
+    const cells = panel.getAllByRole('button', { name: /^熔断第/ });
+    const status = panel.getByRole('status');
+    const counts = QUEUE_BOARD.map((_, i) => toggleCopyAll(QUEUE_BOARD, i).filter(Boolean).length);
+    const allowed = counts.findIndex(n => n <= 8);
+    const blocked = counts.findIndex(n => n > 8);
+    expect(status).toHaveTextContent('剩余 6 步，上限 8 项');
+    fireEvent.click(button('熔断演练'));
+    fireEvent.click(cells[blocked]);
+    expect(button('执行熔断这一步')).toBeDisabled();
+    expect(status).toHaveTextContent('超过 8 项');
+    expect(status).toHaveTextContent('已用 0 步');
+    fireEvent.click(button('熔断演练'));
+    fireEvent.click(cells[blocked]);
+    expect(status).toHaveTextContent('不计步');
+    for (let i = 0; i < 6; i++) fireEvent.click(cells[allowed]);
+    expect(status).toHaveTextContent('六步额度用完');
+    expect(status).toHaveFocus();
+    expect(cells.every(cell => (cell as HTMLButtonElement).disabled)).toBe(true);
+    fireEvent.click(button('撤销熔断一步'));
+    expect(status).toHaveTextContent('剩余 1 步');
+    expect(cells[0]).toHaveFocus();
+    expect(cells[allowed]).toBeEnabled();
+    fireEvent.click(button('重开熔断'));
+    expect(status).toHaveTextContent('剩余 6 步');
+    solve(8)!.forEach(i => fireEvent.click(cells[i]));
+    expect(status).toHaveTextContent('用了 6 步，峰值 8 项');
+    expect(status).toHaveTextContent('双指标通过');
+    expect(status).toHaveFocus();
+    fireEvent.click(button('换目标：最快清空'));
+    solve(16)!.forEach(i => fireEvent.click(cells[i]));
+    expect(status).toHaveTextContent('六步已经最快');
+    expect(status).toHaveTextContent('峰值还可以压到 8 项');
+    fireEvent.click(button('重开熔断'));
+    solve(8)!.forEach(i => fireEvent.click(cells[i]));
+    expect(status).toHaveTextContent('通过低峰考核');
+    fireEvent.click(button('换目标：六步低峰'));
+    expect(status).toHaveTextContent('剩余 6 步，上限 8 项');
+    fireEvent.click(button('退出熔断'));
+    expect(screen.getByRole('button', { name: '挑战最快清空' })).toHaveFocus();
   } finally {
     window.history.replaceState({}, '', '/');
   }

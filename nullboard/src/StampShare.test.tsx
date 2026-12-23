@@ -181,7 +181,7 @@ test('the queue link waits for a goal, reuses the same grid and leaves progress 
 test('the nested queue puzzle exposes a selectable invite without starting it', () => {
   render(<Game />);
   fireEvent.click(screen.getByText('最后一张工单 · 七步下班'));
-  fireEvent.click(screen.getByText('待办熔断 · 同题双挑战'));
+  fireEvent.click(screen.getByText('待办熔断 · 同题三挑战'));
   fireEvent.click(screen.getByText('邀请朋友玩「待办熔断」'));
   const field = screen.getByRole<HTMLTextAreaElement>('textbox', { name: '待办熔断同题链接（手动复制）' });
   fireEvent.focus(field);
