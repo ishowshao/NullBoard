@@ -128,3 +128,5 @@
 .department-preview { max-width: 240px; margin: 12px 0; }
 .department-preview .task-cell { cursor: default; min-height: 40px; pointer-events: none; }
 .department-preview .task-cell span { font-size: 20px; }
+
+.alternating-board .shift-wait { cursor: not-allowed; border-style: dashed; box-shadow: none; }

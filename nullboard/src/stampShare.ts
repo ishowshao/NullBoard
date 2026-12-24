@@ -3,6 +3,7 @@ export const fixedChallengeUrls = {
   audit: 'https://ishowshao.github.io/NullBoard/?challenge=audit',
   queue: 'https://ishowshao.github.io/NullBoard/?challenge=queue',
   department: 'https://ishowshao.github.io/NullBoard/?challenge=department',
+  alternating: 'https://ishowshao.github.io/NullBoard/?challenge=alternating',
 };
 
 export type FixedChallenge = keyof typeof fixedChallengeUrls;
@@ -10,7 +11,7 @@ export type FixedChallenge = keyof typeof fixedChallengeUrls;
 export function sharedFixedChallenge(search: string): FixedChallenge | undefined {
   const challenges = new URLSearchParams(search).getAll('challenge');
   const [challenge] = challenges;
-  return challenges.length === 1 && (challenge === 'stamp' || challenge === 'audit' || challenge === 'queue' || challenge === 'department')
+  return challenges.length === 1 && (challenge === 'stamp' || challenge === 'audit' || challenge === 'queue' || challenge === 'department' || challenge === 'alternating')
     ? challenge
     : undefined;
 }
