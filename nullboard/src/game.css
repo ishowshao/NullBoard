@@ -130,3 +130,13 @@
 .department-preview .task-cell span { font-size: 20px; }
 
 .alternating-board .shift-wait { cursor: not-allowed; border-style: dashed; box-shadow: none; }
+
+.dual-headings > div:first-child { border-color: #849a54; color: #d9f780; }
+.dual-headings > div:last-child { border-color: #a77b45; color: #ffcf70; }
+.dual-board .task-grid { gap: 6px; }
+.dual-cell { min-width: 0; min-height: 54px; aspect-ratio: 1; display: grid; grid-template-rows: 1fr 1fr; gap: 2px; padding: 3px; border: 1px solid #526257; border-radius: 8px; background: #15201a; cursor: pointer; }
+.dual-cell span { display: flex; align-items: center; justify-content: center; border-radius: 4px; color: #b9c6bc; font: 700 13px/1.3 system-ui, sans-serif; background: #26332c; }
+.dual-cell .dual-a.dual-on { background: #d9f780; color: #24351b; }
+.dual-cell .dual-b.dual-on { background: #ffcf70; color: #3c2c19; }
+.dual-cell:hover:not(:disabled) { border-color: #fff; }
+.dual-cell:disabled { cursor: default; }
