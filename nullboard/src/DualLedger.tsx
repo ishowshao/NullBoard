@@ -78,9 +78,9 @@ export default function DualLedger({ invited = false }: { invited?: boolean }) {
     </section>}
   </>;
 
-  return invited ? <section className="game-practice department-shift" aria-labelledby="dual-invite">
-    <h2 id="dual-invite">同题挑战 · 双账核对</h2>{body}
-  </section> : <details className="game-practice department-shift">
+  return invited ? <section className="game-practice department-shift" id="challenge-ledger" aria-labelledby="dual-invite">
+    <h2 id="dual-invite" tabIndex={-1}>同题挑战 · 双账核对</h2>{body}
+  </section> : <details id="challenge-ledger" className="game-practice department-shift">
     <summary>双账核对 · 两本账同时清零</summary>{body}
   </details>;
 }

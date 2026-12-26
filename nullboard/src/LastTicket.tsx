@@ -31,7 +31,7 @@ export default function LastTicket({ showQueue = true }: { showQueue?: boolean }
     setPath([]);
   }
 
-  return <details className="game-practice">
+  return <details id="challenge-ticket" className="game-practice">
     <summary>最后一张工单 · 七步下班</summary>
     <p id="last-ticket-rule">只剩一项待办，但每次全员抄送会翻转整行整列，交点只翻一次。七步内清空，不影响原局。</p>
     {path === null || !board ? <div className="practice-actions"><button ref={startButton} onClick={begin}>接下最后一张工单</button></div> :

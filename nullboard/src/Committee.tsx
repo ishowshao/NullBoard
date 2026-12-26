@@ -53,7 +53,7 @@ export default function Committee() {
   const fresh = firstTeam.length > 0;
   const canSwitch = won && !fresh && moves === 3 && !!path && hasFreshCommitteeSolution(path);
   const locked = fresh && moves === 3;
-  return <details className="game-practice game-committee">
+  return <details id="challenge-committee" className="game-practice game-committee">
     <summary>缩编委员会 · 3×3 全员抄送</summary>
     <p id="committee-rule">九个人也要全员抄送。每次翻转整行和整列，共五格；交点只翻一次。清空全部待办，最少三步。不影响主棋盘。</p>
     {board === undefined ? <div className="practice-actions"><button ref={open} onClick={start}>开始缩编小局</button></div> :

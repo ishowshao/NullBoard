@@ -6,6 +6,7 @@ import QueueLimit from './QueueLimit';
 import DepartmentShift from './DepartmentShift';
 import AlternatingShift from './AlternatingShift';
 import DualLedger from './DualLedger';
+import ChallengeDesk from './ChallengeDesk';
 import GameSave from './GameSave';
 import DailyChallenge from './DailyChallenge';
 import DiagonalPrediction from './DiagonalPrediction';
@@ -234,7 +235,8 @@ export default function Game() {
           <h1 id="game-title">清空<span>待办局</span><i aria-hidden="true">∅</i></h1>
           <p className="game-subtitle">努力工作，直到所有工作都不存在。</p>
           <button className="game-daily-shortcut" onClick={() => dailyHeading.current?.focus()}>查看今日派单 · 6 步挑战 ↓</button>
-          <details ref={practicePanel} className="game-practice" aria-labelledby="practice-toggle">
+          <ChallengeDesk />
+          <details id="challenge-diagonal" ref={practicePanel} className="game-practice" aria-labelledby="practice-toggle">
             <summary id="practice-toggle">斜向会签练习 · 无需通关</summary>
             <p id="practice-warning">一次翻转两条完整斜线，交点只翻一次。可随时回到原棋盘，继续比较刚才的两步；刷新会清除返回点，不会覆盖本机存档。</p>
             <div className="practice-actions">
@@ -373,13 +375,14 @@ export default function Game() {
           </aside>
         </div>
         <DailyChallenge onStart={startDaily} headingRef={dailyHeading} onBackToBoard={() => boardPanel.current?.focus()} onGoToSave={() => saveHeading.current?.focus()} />
+        <button className="game-daily-shortcut" onClick={() => document.getElementById('challenge-desk-title')?.focus()}>返回番外调度台 ↑</button>
         <Committee />
         <LastTicket showQueue={!invitesQueue} />
         {!invitesDepartment && <DepartmentShift />}
         {!invitesAlternating && <AlternatingShift />}
         {!invitesDual && <DualLedger />}
         <GameSave game={currentGame} onRestore={saved => restoreGame(saved)} headingRef={saveHeading} onGoToDaily={() => dailyHeading.current?.focus()} />
-        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>更新 · 2026.12.25</span></footer>
+        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>更新 · 2026.12.26</span></footer>
       </div>
     </main>
   );

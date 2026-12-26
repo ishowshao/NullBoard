@@ -83,9 +83,9 @@ export default function DepartmentShift({ invited = false }: { invited?: boolean
     </section>}
   </>;
 
-  return invited ? <section className="game-practice department-shift" aria-labelledby="department-invite">
-    <h2 id="department-invite">同题挑战 · 分组下班</h2>{content}
-  </section> : <details className="game-practice department-shift">
+  return invited ? <section className="game-practice department-shift" id="challenge-department" aria-labelledby="department-invite">
+    <h2 id="department-invite" tabIndex={-1}>同题挑战 · 分组下班</h2>{content}
+  </section> : <details id="challenge-department" className="game-practice department-shift">
     <summary>分组下班 · 同题双目标</summary>{content}
   </details>;
 }

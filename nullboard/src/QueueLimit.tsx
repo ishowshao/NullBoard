@@ -145,10 +145,10 @@ export default function QueueLimit({ invited = false }: { invited?: boolean }) {
     </details>
   </>;
 
-  return invited ? <section className="game-practice queue-limit" aria-labelledby="queue-invite-title">
-    <h2 id="queue-invite-title">同题挑战 · 待办熔断</h2>
+  return invited ? <section className="game-practice queue-limit" id="challenge-queue" aria-labelledby="queue-invite-title">
+    <h2 id="queue-invite-title" tabIndex={-1}>同题挑战 · 待办熔断</h2>
     {content}
-  </section> : <details className="queue-limit">
+  </section> : <details id="challenge-queue" className="queue-limit">
     <summary>待办熔断 · 同题三挑战</summary>
     {content}
   </details>;

@@ -83,9 +83,9 @@ export default function AlternatingShift({ invited = false }: { invited?: boolea
     </section>}
   </>;
 
-  return invited ? <section className="game-practice department-shift" aria-labelledby="alternating-invite">
-    <h2 id="alternating-invite">同题挑战 · 轮流签字</h2>{content}
-  </section> : <details className="game-practice department-shift">
+  return invited ? <section className="game-practice department-shift" id="challenge-alternating" aria-labelledby="alternating-invite">
+    <h2 id="alternating-invite" tabIndex={-1}>同题挑战 · 轮流签字</h2>{content}
+  </section> : <details id="challenge-alternating" className="game-practice department-shift">
     <summary>轮流签字 · 八步下班</summary>{content}
   </details>;
 }

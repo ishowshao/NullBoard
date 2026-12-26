@@ -140,3 +140,13 @@
 .dual-cell .dual-b.dual-on { background: #ffcf70; color: #3c2c19; }
 .dual-cell:hover:not(:disabled) { border-color: #fff; }
 .dual-cell:disabled { cursor: default; }
+
+.challenge-desk .challenge-draw { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 12px; }
+.challenge-draw button, .challenge-links button { min-height: 44px; border: 1px solid #849a54; border-radius: 8px; padding: 8px 10px; text-align: left; }
+.challenge-draw [role="status"] { color: #d9f780; }
+.challenge-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
+.challenge-links button { display: grid; gap: 3px; }
+.challenge-links strong { color: #d9f780; font-size: 13px; }
+.challenge-links small { color: #bcc8bf; font-size: 12px; }
+.challenge-links button:hover, .challenge-draw button:hover { background: #304130; }
+.game-practice summary:focus-visible, .game-practice h2:focus { outline: 2px solid #d9f780; outline-offset: 3px; }
