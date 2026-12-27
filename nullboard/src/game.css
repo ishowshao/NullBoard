@@ -150,3 +150,20 @@
 .challenge-links small { color: #bcc8bf; font-size: 12px; }
 .challenge-links button:hover, .challenge-draw button:hover { background: #304130; }
 .game-practice summary:focus-visible, .game-practice h2:focus { outline: 2px solid #d9f780; outline-offset: 3px; }
+
+.archive-pairs-board { max-width: 460px; }
+.archive-pairs-strip { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; list-style: none; padding: 0; margin: 8px 0 14px; }
+.archive-slip { display: flex; flex-direction: column; align-items: center; padding: 4px 0; border: 1px solid #849a54; border-radius: 6px; background: #304130; color: #d9f780; }
+.archive-slip small { font-size: 10px; opacity: .9; }
+.archive-slip strong { font-size: 20px; line-height: 1.3; }
+.archive-slip-B { background: #473821; border-color: #b48b54; color: #ffcf70; }
+.archive-slip-C { background: #233c44; border-color: #6597a7; color: #bce6f1; }
+.archive-slip-D { background: #3b3045; border-color: #a792b5; color: #e3cef4; }
+.archive-pairs-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(106px, 1fr)); gap: 8px; }
+.archive-pairs-actions button { display: flex; flex-direction: column; align-items: center; min-height: 48px; padding: 6px; border: 1px solid #718273; border-radius: 8px; cursor: pointer; }
+.archive-pairs-actions small { color: #bcc8bf; font-size: 11px; }
+.archive-pairs-actions button.archive-pair-cancel { border-color: #d9f780; background: #304130; color: #d9f780; }
+.archive-pairs-actions button:hover:not(:disabled) { border-color: white; }
+.archive-pairs-actions button:disabled { opacity: .5; cursor: default; }
+.archive-pairs-board .archive-pairs-empty { color: #d9f780; border: 1px dashed #849a54; padding: 12px; border-radius: 8px; }
+@media(max-width: 380px) { .archive-pairs-strip { gap: 3px; } .archive-slip strong { font-size: 17px; } .archive-slip small { font-size: 9px; } }
