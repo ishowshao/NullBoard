@@ -52,7 +52,7 @@ test('daily puzzle is immediately playable with rehearsal, undo, restart, saves 
   click('演练模式');
   copyAllRules.solve(board)!.forEach(i => fireEvent.click(cell(i)));
   expect(screen.getByText(/全员抄送已清空/)).toBeInTheDocument();
-  expect(screen.getByRole('radio', { name: /硬核/ })).toBeChecked();
+  expect(screen.getByRole('radio', { name: /硬核加班/ })).toBeChecked();
   click(/再抽一份全员抄送/); expect(read()).not.toEqual(board);
   click(/领取今日/); expect(read()).toEqual(board);
   click(/重新入职/); expect(screen.getByText(/第 1 \/ 5 关/)).toBeInTheDocument();

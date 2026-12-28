@@ -8,7 +8,7 @@ export const challenges = [
   { id: 'department', name: '分组下班', note: '只清指定的组' },
   { id: 'alternating', name: '轮流签字', note: '两组交替操作' },
   { id: 'ledger', name: '双账核对', note: '同步清掉两本账' },
-  { id: 'pairs', name: '工单归档', note: '相邻交换 · 配对注销' },
+  { id: 'pairs', name: '工单归档', note: '相邻交换 · 6／8／10 步' },
 ] as const;
 
 type ChallengeId = typeof challenges[number]['id'];

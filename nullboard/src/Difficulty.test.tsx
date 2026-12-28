@@ -29,7 +29,7 @@ test('challenging draws and bounded fallback are distinct 5–6 move puzzles und
 });
 test('difficulty applies only on draw, works with restart, undo, rehearsal, hints and both rules', () => {
   render(<Game />);
-  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  expect(screen.queryByRole('group', { name: '下一份工作量' })).not.toBeInTheDocument();
   levels.forEach((level, i) => { level.scramble.forEach(n => fireEvent.click(cell(n))); if (i < levels.length - 1) click(/下一关/); });
   fireEvent.click(screen.getByRole('radio', { name: /硬核加班/ }));
   expect(read().some(Boolean)).toBe(false);

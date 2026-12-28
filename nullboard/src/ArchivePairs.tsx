@@ -3,6 +3,21 @@ import { fixedChallengeUrls } from './stampShare';
 
 export const INITIAL_QUEUE = 'ABACDBCD';
 export const PAIR_LIMIT = 8;
+export const archiveModes = {
+  warmup: { label: '轻量归档', queue: 'ABABCDCD', limit: 6, limitText: '六' },
+  standard: { label: '标准归档', queue: INITIAL_QUEUE, limit: PAIR_LIMIT, limitText: '八' },
+  rush: { label: '硬核归档', queue: 'ABCDABCD', limit: 10, limitText: '十' },
+} as const;
+type ArchiveMode = keyof typeof archiveModes;
+
+export function sharedArchiveMode(search: string): ArchiveMode {
+  const modes = new URLSearchParams(search).getAll('queue');
+  return modes.length === 1 && (modes[0] === 'warmup' || modes[0] === 'rush') ? modes[0] : 'standard';
+}
+
+export function archiveModeUrl(mode: ArchiveMode): string {
+  return fixedChallengeUrls.pairs + (mode === 'standard' ? '' : '&queue=' + mode);
+}
 
 /** Adjacent equal slips cancel; different ones exchange places. */
 export function processPair(queue: string, i: number): string {
@@ -12,15 +27,18 @@ export function processPair(queue: string, i: number): string {
 }
 
 export default function ArchivePairs({ invited = false }: { invited?: boolean }) {
+  const [mode, setMode] = useState<ArchiveMode>(() => invited ? sharedArchiveMode(window.location.search) : 'standard');
+  const config = archiveModes[mode];
+  const link = archiveModeUrl(mode);
   const [path, setPath] = useState<number[] | null>(null);
   const entry = useRef<HTMLButtonElement>(null);
   const result = useRef<HTMLParagraphElement>(null);
   const pairs = useRef<(HTMLButtonElement | null)[]>([]);
   const nextFocus = useRef<'entry' | 'result' | number | undefined>(undefined);
-  const queue = path?.reduce(processPair, INITIAL_QUEUE) ?? INITIAL_QUEUE;
+  const queue = path?.reduce(processPair, config.queue as string) ?? config.queue;
   const steps = path?.length ?? 0;
   const won = queue.length === 0;
-  const stopped = won || steps >= PAIR_LIMIT;
+  const stopped = won || steps >= config.limit;
   useLayoutEffect(() => {
     const focus = nextFocus.current;
     if (focus === 'entry') entry.current?.focus();
@@ -33,10 +51,20 @@ export default function ArchivePairs({ invited = false }: { invited?: boolean })
     setPath([]);
   }
   const body = <>
-    <p id="archive-pairs-rule">同类工单可以互相注销，但必须排在一起。每步选择相邻的两张：相同就注销，不同就交换位置。八步内清空整条队伍。注销也计一步。</p>
-    {path === null ? <div className="practice-actions">
-      <button ref={entry} type="button" onClick={begin}>开始工单归档</button>
-    </div> : <section className="game-board-panel department-board archive-pairs-board" aria-label="工单归档队伍" aria-describedby="archive-pairs-rule">
+    <p id="archive-pairs-rule">同类工单可以互相注销，但必须排在一起。每步选择相邻的两张：相同就注销，不同就交换位置。{config.limitText}步内清空整条队伍。注销也计一步。</p>
+    {path === null ? <>
+      <fieldset className="game-difficulty archive-modes">
+        <legend>选择归档工作量</legend>
+        {(Object.keys(archiveModes) as ArchiveMode[]).map(id => <label key={id}>
+          <input type="radio" name="archive-mode" checked={mode === id} onChange={() => setMode(id)} />
+          {archiveModes[id].label} · {archiveModes[id].limit} 步
+        </label>)}
+        <p>起始顺序：{Array.from(config.queue).join(' ')}。选择只换待领取工单，点开始才接单。</p>
+      </fieldset>
+      <div className="practice-actions">
+        <button ref={entry} type="button" onClick={begin}>开始工单归档</button>
+      </div>
+    </> : <section className="game-board-panel department-board archive-pairs-board" aria-label="工单归档队伍" aria-describedby="archive-pairs-rule">
       <p className="archive-pairs-caption">待办顺序（编号从 1 起）</p>
       {queue.length > 0 ? <ol className="archive-pairs-strip" aria-label="当前工单顺序">
         {Array.from(queue).map((letter, i) => <li key={i} className={`archive-slip archive-slip-${letter}`}>
@@ -52,7 +80,7 @@ export default function ArchivePairs({ invited = false }: { invited?: boolean })
             onClick={() => {
               if (stopped) return;
               const after = processPair(queue, i);
-              nextFocus.current = after.length === 0 || steps === PAIR_LIMIT - 1
+              nextFocus.current = after.length === 0 || steps === config.limit - 1
                 ? 'result' : Math.min(i, after.length - 2);
               setPath([...path, i]);
             }}>
@@ -62,9 +90,9 @@ export default function ArchivePairs({ invited = false }: { invited?: boolean })
       </div>}
       <p className="mini-result" role="status" ref={result} tabIndex={-1}>{won
         ? `${steps} 步归档清空！没有留下任何工作，准许下班。`
-        : stopped ? `八步用完，还剩 ${queue.length} 张。撤销或重开。`
-          : `剩 ${PAIR_LIMIT - steps} 步 · ${queue.length} 张工单。`}</p>
-      <details><summary>看提示（不透露顺序）</summary><p>八张工单要注销四次，留给交换的次数只有四次。别为了排得整齐而多交换。</p></details>
+        : stopped ? `${config.limitText}步用完，还剩 ${queue.length} 张。撤销或重开。`
+          : `剩 ${config.limit - steps} 步 · ${queue.length} 张工单。`}</p>
+      <details><summary>看提示（不透露顺序）</summary><p>八张工单要注销四次，留给交换的次数只有 {config.limit - 4} 次。别为了排得整齐而多交换。</p></details>
       <div className="game-controls">
         <button disabled={steps === 0} onClick={() => {
           nextFocus.current = path[steps - 1];
@@ -78,7 +106,7 @@ export default function ArchivePairs({ invited = false }: { invited?: boolean })
       <summary>{won && path ? '分享归档回执' : '邀请朋友玩「工单归档」'}</summary>
       <label htmlFor="archive-pairs-link">同题链接（手动复制，不会自动发布）</label>
       <textarea id="archive-pairs-link" rows={won && path ? 4 : 2} readOnly
-        value={won && path ? `NullBoard · 工单归档\n我用 ${steps} 步注销了八张工单。轮到你下班！\n${fixedChallengeUrls.pairs}` : fixedChallengeUrls.pairs}
+        value={won && path ? `NullBoard · 工单归档${mode === 'standard' ? '' : ' · ' + config.label}\n我用 ${steps} 步注销了八张工单。轮到你下班！\n${link}` : link}
         onFocus={event => event.currentTarget.select()} />
     </details>
   </>;

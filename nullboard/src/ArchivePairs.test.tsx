@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import Game from './Game';
-import { INITIAL_QUEUE, PAIR_LIMIT, processPair } from './ArchivePairs';
+import { INITIAL_QUEUE, PAIR_LIMIT, processPair, archiveModes, sharedArchiveMode, archiveModeUrl } from './ArchivePairs';
 import { SAVE_KEY } from './gameSave';
 import { sharedFixedChallenge } from './stampShare';
 
@@ -100,4 +100,74 @@ test('invitation is explicit; eight wasted swaps exhaust the budget; undo and re
   expect(screen.queryByRole('heading', { name: '同题挑战 · 工单归档' })).not.toBeInTheDocument();
   cleanup();
   window.history.replaceState({}, '', '/');
+});
+
+test.each([
+  ['warmup', [0,1,0,0,1,0]],
+  ['rush', [0,1,0,2,1,0,3,2,1,0]],
+] as const)('%s budget is the exact shortest distance', (mode, winningMoves) => {
+  const config = archiveModes[mode];
+  const seen = new Set<string>([config.queue]);
+  let frontier: string[] = [config.queue];
+  for (let depth = 0; depth < config.limit; depth++) {
+    expect(frontier).not.toContain('');
+    const next: string[] = [];
+    for (const queue of frontier) {
+      for (let i = 0; i < queue.length - 1; i++) {
+        const arr = queue.split('');
+        if (arr[i] === arr[i+1]) arr.splice(i, 2);
+        else [arr[i], arr[i+1]] = [arr[i+1], arr[i]];
+        const key = arr.join('');
+        if (!seen.has(key)) { seen.add(key); next.push(key); }
+      }
+    }
+    frontier = next;
+  }
+  expect(frontier).toContain('');
+  expect(Array.from(winningMoves as readonly number[]).reduce<string>(processPair, config.queue)).toBe('');
+});
+
+test('selecting work does not begin; warmup wins, exit permits rush, restart and invite stay on selected tier', () => {
+  render(<Game />);
+  fireEvent.click(screen.getByText('工单归档 · 相邻工单互相注销'));
+  fireEvent.click(screen.getByRole('radio', { name: '轻量归档 · 6 步' }));
+  expect(screen.getByText(/起始顺序：A B A B C D C D/)).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: '工单归档队伍' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText('邀请朋友玩「工单归档」'));
+  const link = screen.getByRole('textbox', { name: '同题链接（手动复制，不会自动发布）' });
+  expect(link).toHaveValue(archiveModeUrl('warmup'));
+  fireEvent.click(screen.getByRole('button', { name: '开始工单归档' }));
+  expect(screen.queryByRole('radio', { name: '硬核归档 · 10 步' })).not.toBeInTheDocument();
+  [0,1,0,0,1,0].forEach(i => fireEvent.click(moves()[i]));
+  expect(panel().getByRole('status')).toHaveTextContent('6 步归档清空');
+  expect((link as HTMLTextAreaElement).value).toContain(archiveModeUrl('warmup'));
+  fireEvent.click(panel().getByRole('button', { name: '退出归档' }));
+  fireEvent.click(screen.getByRole('radio', { name: '硬核归档 · 10 步' }));
+  expect(link).toHaveValue(archiveModeUrl('rush'));
+  fireEvent.click(screen.getByRole('button', { name: '开始工单归档' }));
+  expect(panel().getByRole('status')).toHaveTextContent('剩 10 步 · 8 张');
+  fireEvent.click(moves()[0]);
+  fireEvent.click(panel().getByRole('button', { name: '重开归档' }));
+  expect(panel().getByRole('status')).toHaveTextContent('剩 10 步 · 8 张');
+});
+
+test('rush link selects the exact challenge without starting and does not accept arbitrary or ambiguous variants', () => {
+  expect(sharedArchiveMode('?challenge=pairs&queue=rush')).toBe('rush');
+  expect(sharedArchiveMode('?queue=warmup')).toBe('warmup');
+  expect(sharedArchiveMode('?queue=rush&queue=warmup')).toBe('standard');
+  expect(sharedArchiveMode('?queue=custom')).toBe('standard');
+  window.history.replaceState({}, '', '/NullBoard/?challenge=pairs&queue=rush');
+  try {
+    render(<Game />);
+    expect(screen.getByRole('radio', {name: '硬核归档 · 10 步'})).toBeChecked();
+    expect(screen.queryByRole('region', { name: '工单归档队伍' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '开始工单归档' }));
+    [0,1,0,2,1,0,3,2,1,0].forEach(i => fireEvent.click(moves()[i]));
+    expect(panel().getByRole('status')).toHaveTextContent('10 步归档清空');
+    expect(panel().getByRole('status')).toHaveFocus();
+    fireEvent.click(screen.getByText('分享归档回执'));
+    expect((screen.getByRole('textbox', {name: '同题链接（手动复制，不会自动发布）'}) as HTMLTextAreaElement).value).toContain(archiveModeUrl('rush'));
+  } finally {
+    window.history.replaceState({}, '', '/');
+  }
 });
