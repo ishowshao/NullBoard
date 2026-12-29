@@ -6,7 +6,7 @@ import QueueLimit from './QueueLimit';
 import DepartmentShift from './DepartmentShift';
 import AlternatingShift from './AlternatingShift';
 import DualLedger from './DualLedger';
-import ArchivePairs from './ArchivePairs';
+import ArchivePairs, { ArchiveMode } from './ArchivePairs';
 import ChallengeDesk from './ChallengeDesk';
 import GameSave from './GameSave';
 import DailyChallenge from './DailyChallenge';
@@ -57,6 +57,10 @@ export default function Game() {
   const [diagonal, setDiagonal] = useState(false);
   const [claimedDate, setClaimedDate] = useState<string>();
   const [dailyBests, setDailyBests] = useState<Record<string, number>>({});
+  const [archiveClears, setArchiveClears] = useState<ArchiveMode[]>([]);
+  function recordArchiveClear(mode: ArchiveMode) {
+    setArchiveClears(cleared => cleared.includes(mode) ? cleared : [...cleared, mode]);
+  }
   const [sharedDate, setSharedDate] = useState(() => sharedDailyDate(window.location.search));
   const [fixedInvitation, setFixedInvitation] = useState(() =>
     sharedDate ? undefined : sharedFixedChallenge(window.location.search));
@@ -279,7 +283,7 @@ export default function Game() {
         {invitesDepartment && <DepartmentShift invited />}
         {invitesAlternating && <AlternatingShift invited />}
         {invitesDual && <DualLedger invited />}
-        {invitesPairs && <ArchivePairs invited />}
+        {invitesPairs && <ArchivePairs invited cleared={archiveClears} onClear={recordArchiveClear} />}
         {fixedInvitation && !invitesQueue && !invitesDepartment && !invitesAlternating && !invitesDual && !invitesPairs && <section className="game-daily" aria-labelledby="shared-fixed-title">
           <div><h2 id="shared-fixed-title">同题挑战 · {invitationName}</h2>
             <p id="shared-fixed-warning">{invitesAudit
@@ -384,9 +388,9 @@ export default function Game() {
         {!invitesDepartment && <DepartmentShift />}
         {!invitesAlternating && <AlternatingShift />}
         {!invitesDual && <DualLedger />}
-        {!invitesPairs && <ArchivePairs />}
+        {!invitesPairs && <ArchivePairs cleared={archiveClears} onClear={recordArchiveClear} />}
         <GameSave game={currentGame} onRestore={saved => restoreGame(saved)} headingRef={saveHeading} onGoToDaily={() => dailyHeading.current?.focus()} />
-        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>更新 · 2026.12.28</span></footer>
+        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>更新 · 2026.12.29</span></footer>
       </div>
     </main>
   );

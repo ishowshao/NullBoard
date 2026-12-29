@@ -167,3 +167,12 @@
 .archive-pairs-actions button:disabled { opacity: .5; cursor: default; }
 .archive-pairs-board .archive-pairs-empty { color: #d9f780; border: 1px dashed #849a54; padding: 12px; border-radius: 8px; }
 @media(max-width: 380px) { .archive-pairs-strip { gap: 3px; } .archive-slip strong { font-size: 17px; } .archive-slip small { font-size: 9px; } }
+
+.archive-progress { margin: 10px 0 14px; border: 1px solid #526257; border-radius: 8px; padding: 10px; }
+.archive-progress > p { margin: 0 0 6px; color: #d9f780; font-weight: 700; }
+.archive-progress ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; list-style: none; margin: 0 0 6px; padding: 0; }
+.archive-progress li { display: grid; gap: 2px; padding: 6px 2px; text-align: center; border: 1px dashed #718273; border-radius: 6px; }
+.archive-progress li.archive-stamped { border: 1px solid #d9f780; background: #304130; color: #d9f780; }
+.archive-progress li span, .archive-progress > small { font-size: 11px; }
+.archive-next { margin-top: 12px; }
+.archive-certificate { border-color: #d9f780; }

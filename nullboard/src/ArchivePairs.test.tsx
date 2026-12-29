@@ -171,3 +171,74 @@ test('rush link selects the exact challenge without starting and does not accept
     window.history.replaceState({}, '', '/');
   }
 });
+
+test('three archive stamps unlock a combined receipt and explicit next tiers, without touching the main game', () => {
+  localStorage.removeItem(SAVE_KEY);
+  render(<Game />);
+  const main = screen.getAllByRole('button', { name: /^第\d行第\d列/ });
+  fireEvent.click(main[0]);
+  fireEvent.click(screen.getByRole('button', { name: '保存当前局' }));
+  const snapshot = main.map(cell => cell.getAttribute('aria-pressed'));
+  const saved = localStorage.getItem(SAVE_KEY);
+  fireEvent.click(screen.getByText('工单归档 · 相邻工单互相注销'));
+  const progress = () => screen.getByLabelText('本次访问归档进度');
+  expect(progress()).toHaveTextContent('0 / 3');
+  fireEvent.click(screen.getByRole('radio', { name: '轻量归档 · 6 步' }));
+  expect(progress()).toHaveTextContent('0 / 3');
+  fireEvent.click(screen.getByRole('button', { name: '开始工单归档' }));
+  // Exhausting the budget never earns a stamp.
+  for (let i = 0; i < 6; i++) fireEvent.click(moves()[0]);
+  expect(progress()).toHaveTextContent('0 / 3');
+  expect(panel().queryByRole('button', { name: /继续.*归档/ })).not.toBeInTheDocument();
+  fireEvent.click(panel().getByRole('button', { name: '重开归档' }));
+  [0,1,0,0,1,0].forEach(i => fireEvent.click(moves()[i]));
+  expect(progress()).toHaveTextContent('1 / 3');
+  expect(panel().getByRole('status')).toHaveFocus();
+  expect(panel().getByRole('status')).toHaveTextContent('6 步归档清空');
+  expect(screen.queryByText('三档全清 · 零工单归档员证书')).not.toBeInTheDocument();
+  // Replaying the final move and restarting the same tier don't duplicate a stamp.
+  fireEvent.click(panel().getByRole('button', {name: '撤销归档一步'}));
+  expect(progress()).toHaveTextContent('1 / 3');
+  fireEvent.click(moves()[0]);
+  expect(progress()).toHaveTextContent('1 / 3');
+  fireEvent.click(panel().getByRole('button', { name: '继续标准归档 · 8 步 →' }));
+  expect(panel().getByRole('status')).toHaveTextContent('剩 8 步 · 8 张');
+  expect(moves()[0]).toHaveFocus();
+  route.forEach(i => fireEvent.click(moves()[i]));
+  expect(progress()).toHaveTextContent('2 / 3');
+  fireEvent.click(panel().getByRole('button', { name: '继续硬核归档 · 10 步 →' }));
+  expect(panel().getByRole('status')).toHaveTextContent('剩 10 步 · 8 张');
+  [0,1,0,2,1,0,3,2,1,0].forEach(i => fireEvent.click(moves()[i]));
+  expect(progress()).toHaveTextContent('3 / 3');
+  expect(panel().queryByRole('button', { name: /继续.*归档/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText('三档全清 · 零工单归档员证书'));
+  const certificate = screen.getByRole('textbox', { name: '三档通关回执（手动复制，不会自动发布）' });
+  expect(certificate).toHaveAttribute('readonly');
+  for (const id of ['warmup','standard','rush'] as const) expect((certificate as HTMLTextAreaElement).value).toContain(archiveModeUrl(id));
+  fireEvent.click(panel().getByRole('button', {name: '退出归档'}));
+  expect(progress()).toHaveTextContent('3 / 3');
+  expect(screen.getByText('三档全清 · 零工单归档员证书')).toBeInTheDocument();
+  expect(main.map(cell => cell.getAttribute('aria-pressed'))).toEqual(snapshot);
+  expect(localStorage.getItem(SAVE_KEY)).toBe(saved);
+  localStorage.removeItem(SAVE_KEY);
+});
+
+test('winning a shared hard tier nominates the first missing tier; stamps survive museum but not a new visit', () => {
+  window.history.replaceState({}, '', '/NullBoard/?challenge=pairs&queue=rush');
+  try {
+    const { unmount } = render(<Game />);
+    fireEvent.click(screen.getByRole('button', { name: '开始工单归档' }));
+    [0,1,0,2,1,0,3,2,1,0].forEach(i => fireEvent.click(moves()[i]));
+    expect(screen.getByLabelText('本次访问归档进度')).toHaveTextContent('1 / 3');
+    expect(panel().getByRole('button', { name: '继续轻量归档 · 6 步 →' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /参观旧版无用工具博物馆/ }));
+    fireEvent.click(screen.getByRole('button', {name: /返回清空待办局/}));
+    expect(screen.getByLabelText('本次访问归档进度')).toHaveTextContent('1 / 3');
+    expect(screen.getByRole('radio', {name: '硬核归档 · 10 步'})).toBeChecked();
+    unmount();
+    render(<Game />);
+    expect(screen.getByLabelText('本次访问归档进度')).toHaveTextContent('0 / 3');
+  } finally {
+    window.history.replaceState({}, '', '/');
+  }
+});

@@ -8,7 +8,8 @@ export const archiveModes = {
   standard: { label: '标准归档', queue: INITIAL_QUEUE, limit: PAIR_LIMIT, limitText: '八' },
   rush: { label: '硬核归档', queue: 'ABCDABCD', limit: 10, limitText: '十' },
 } as const;
-type ArchiveMode = keyof typeof archiveModes;
+export type ArchiveMode = keyof typeof archiveModes;
+const modeOrder = Object.keys(archiveModes) as ArchiveMode[];
 
 export function sharedArchiveMode(search: string): ArchiveMode {
   const modes = new URLSearchParams(search).getAll('queue');
@@ -26,7 +27,13 @@ export function processPair(queue: string, i: number): string {
   return queue.slice(0, i) + pair + queue.slice(i + 2);
 }
 
-export default function ArchivePairs({ invited = false }: { invited?: boolean }) {
+type ArchivePairsProps = {
+  invited?: boolean;
+  cleared: readonly ArchiveMode[];
+  onClear: (mode: ArchiveMode) => void;
+};
+
+export default function ArchivePairs({ invited = false, cleared, onClear }: ArchivePairsProps) {
   const [mode, setMode] = useState<ArchiveMode>(() => invited ? sharedArchiveMode(window.location.search) : 'standard');
   const config = archiveModes[mode];
   const link = archiveModeUrl(mode);
@@ -39,6 +46,8 @@ export default function ArchivePairs({ invited = false }: { invited?: boolean })
   const steps = path?.length ?? 0;
   const won = queue.length === 0;
   const stopped = won || steps >= config.limit;
+  const nextMode = modeOrder.find(id => !cleared.includes(id));
+  const clearedAll = nextMode === undefined;
   useLayoutEffect(() => {
     const focus = nextFocus.current;
     if (focus === 'entry') entry.current?.focus();
@@ -50,12 +59,26 @@ export default function ArchivePairs({ invited = false }: { invited?: boolean })
     nextFocus.current = 0;
     setPath([]);
   }
+  function beginNext(id: ArchiveMode) {
+    setMode(id);
+    begin();
+  }
   const body = <>
+    <div className="archive-progress" aria-label="本次访问归档进度">
+      <p aria-live="polite">归档盖章 · {cleared.length} / {modeOrder.length}</p>
+      <ul>
+        {modeOrder.map(id => <li key={id} className={cleared.includes(id) ? 'archive-stamped' : undefined}>
+          <strong>{archiveModes[id].limit} 步</strong>
+          <span>{cleared.includes(id) ? '✓ 已盖章' : '未归档'}</span>
+        </li>)}
+      </ul>
+      <small>本次访问内保留已完成的档位，刷新重置；不写入存档。</small>
+    </div>
     <p id="archive-pairs-rule">同类工单可以互相注销，但必须排在一起。每步选择相邻的两张：相同就注销，不同就交换位置。{config.limitText}步内清空整条队伍。注销也计一步。</p>
     {path === null ? <>
       <fieldset className="game-difficulty archive-modes">
         <legend>选择归档工作量</legend>
-        {(Object.keys(archiveModes) as ArchiveMode[]).map(id => <label key={id}>
+        {modeOrder.map(id => <label key={id}>
           <input type="radio" name="archive-mode" checked={mode === id} onChange={() => setMode(id)} />
           {archiveModes[id].label} · {archiveModes[id].limit} 步
         </label>)}
@@ -83,6 +106,7 @@ export default function ArchivePairs({ invited = false }: { invited?: boolean })
               nextFocus.current = after.length === 0 || steps === config.limit - 1
                 ? 'result' : Math.min(i, after.length - 2);
               setPath([...path, i]);
+              if (after.length === 0) onClear(mode);
             }}>
             <small>{i + 1}·{i + 2}</small><strong>{cancel ? '注销' : '交换'} {letter}{cancel ? ' + ' : ' ↔ '}{queue[i + 1]}</strong>
           </button>;
@@ -92,6 +116,9 @@ export default function ArchivePairs({ invited = false }: { invited?: boolean })
         ? `${steps} 步归档清空！没有留下任何工作，准许下班。`
         : stopped ? `${config.limitText}步用完，还剩 ${queue.length} 张。撤销或重开。`
           : `剩 ${config.limit - steps} 步 · ${queue.length} 张工单。`}</p>
+      {won && nextMode && <div className="practice-actions archive-next">
+        <button onClick={() => beginNext(nextMode)}>继续{archiveModes[nextMode].label} · {archiveModes[nextMode].limit} 步 →</button>
+      </div>}
       <details><summary>看提示（不透露顺序）</summary><p>八张工单要注销四次，留给交换的次数只有 {config.limit - 4} 次。别为了排得整齐而多交换。</p></details>
       <div className="game-controls">
         <button disabled={steps === 0} onClick={() => {
@@ -102,6 +129,13 @@ export default function ArchivePairs({ invited = false }: { invited?: boolean })
         <button onClick={() => { nextFocus.current = 'entry'; setPath(null); }}>退出归档</button>
       </div>
     </section>}
+    {clearedAll && <details className="game-receipt archive-certificate">
+      <summary>三档全清 · 零工单归档员证书</summary>
+      <label htmlFor="archive-all-receipt">三档通关回执（手动复制，不会自动发布）</label>
+      <textarea id="archive-all-receipt" rows={6} readOnly
+        value={`NullBoard · 零工单归档员\n6 / 8 / 10 步三档全清。本次认真注销了 24 张工单。\n轻量：${archiveModeUrl('warmup')}\n标准：${archiveModeUrl('standard')}\n硬核：${archiveModeUrl('rush')}`}
+        onFocus={event => event.currentTarget.select()} />
+    </details>}
     <details className="game-receipt game-stamp-invite">
       <summary>{won && path ? '分享归档回执' : '邀请朋友玩「工单归档」'}</summary>
       <label htmlFor="archive-pairs-link">同题链接（手动复制，不会自动发布）</label>
