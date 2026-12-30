@@ -8,6 +8,7 @@ import AlternatingShift from './AlternatingShift';
 import DualLedger from './DualLedger';
 import ArchivePairs, { ArchiveMode } from './ArchivePairs';
 import ChallengeDesk from './ChallengeDesk';
+import ApprovalRoute from './ApprovalRoute';
 import GameSave from './GameSave';
 import DailyChallenge from './DailyChallenge';
 import DiagonalPrediction from './DiagonalPrediction';
@@ -69,6 +70,7 @@ export default function Game() {
   const invitesAlternating = fixedInvitation === 'alternating';
   const invitesDual = fixedInvitation === 'ledger';
   const invitesPairs = fixedInvitation === 'pairs';
+  const invitesRoute = fixedInvitation === 'route';
   const invitesAudit = fixedInvitation === 'audit';
   const invitationName = invitesAudit ? '全局审计' : '公章作废';
   const [auditMarks, setAuditMarks] = useState(false);
@@ -284,7 +286,8 @@ export default function Game() {
         {invitesAlternating && <AlternatingShift invited />}
         {invitesDual && <DualLedger invited />}
         {invitesPairs && <ArchivePairs invited cleared={archiveClears} onClear={recordArchiveClear} />}
-        {fixedInvitation && !invitesQueue && !invitesDepartment && !invitesAlternating && !invitesDual && !invitesPairs && <section className="game-daily" aria-labelledby="shared-fixed-title">
+        {invitesRoute && <ApprovalRoute invited />}
+        {fixedInvitation && !invitesRoute && !invitesQueue && !invitesDepartment && !invitesAlternating && !invitesDual && !invitesPairs && <section className="game-daily" aria-labelledby="shared-fixed-title">
           <div><h2 id="shared-fixed-title">同题挑战 · {invitationName}</h2>
             <p id="shared-fixed-warning">{invitesAudit
               ? '16 项待办全部亮起，用斜向会签最少 6 步清空。'
@@ -389,8 +392,9 @@ export default function Game() {
         {!invitesAlternating && <AlternatingShift />}
         {!invitesDual && <DualLedger />}
         {!invitesPairs && <ArchivePairs cleared={archiveClears} onClear={recordArchiveClear} />}
+        {!invitesRoute && <ApprovalRoute />}
         <GameSave game={currentGame} onRestore={saved => restoreGame(saved)} headingRef={saveHeading} onGoToDaily={() => dailyHeading.current?.focus()} />
-        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>更新 · 2026.12.29</span></footer>
+        <footer className="game-footer"><p>不上传、不产生绩效。刷新从第一关开始，可手动读取本机存档。</p><button ref={museumEntrance} onClick={() => setMuseum(true)}>参观旧版无用工具博物馆 →</button><span>更新 · 2026.12.30</span></footer>
       </div>
     </main>
   );

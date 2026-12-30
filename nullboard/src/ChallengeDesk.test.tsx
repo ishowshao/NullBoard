@@ -5,15 +5,15 @@ import { challenges } from './ChallengeDesk';
 import { SAVE_KEY } from './gameSave';
 
 function desk() {
-  fireEvent.click(screen.getByText('番外调度台 · 八种玩法'));
+  fireEvent.click(screen.getByText('番外调度台 · 九种玩法'));
 
 }
 
-test('all eight shortcuts reveal their existing rules, including nested queue without starting a game', () => {
+test('all nine shortcuts reveal their existing rules, including nested queue without starting a game', () => {
   render(<Game />);
   desk();
   for (const challenge of challenges) {
-    fireEvent.click(within(screen.getByRole('group', {name: '八种番外玩法'})).getByRole('button', { name: new RegExp(challenge.name) }));
+    fireEvent.click(within(screen.getByRole('group', {name: '九种番外玩法'})).getByRole('button', { name: new RegExp(challenge.name) }));
     const panel = document.getElementById('challenge-' + challenge.id) as HTMLDetailsElement;
     expect(panel.open).toBe(true);
     expect(panel.querySelector(':scope > summary')).toHaveFocus();
@@ -23,7 +23,7 @@ test('all eight shortcuts reveal their existing rules, including nested queue wi
   expect(document.getElementById('challenge-queue')).toHaveAttribute('open');
 });
 
-test('the draw does not repeat within eight draws or start any puzzle; jumping preserves independent and primary games', () => {
+test('the draw does not repeat within nine draws or start any puzzle; jumping preserves independent and primary games', () => {
   localStorage.removeItem(SAVE_KEY);
   const random = jest.spyOn(Math, 'random').mockReturnValue(0);
   try {
@@ -41,10 +41,10 @@ test('the draw does not repeat within eight draws or start any puzzle; jumping p
     }
     expect(options.size).toBe(challenges.length);
     const last = screen.getByText(/^派到：/).textContent;
-    expect(last).toContain('工单归档');
+    expect(last).toContain('单线审批');
     fireEvent.click(screen.getByRole('button', { name: '查看抽中玩法 →' }));
-    expect(screen.queryByRole('region', { name: '工单归档队伍' })).not.toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole('group', {name: '八种番外玩法'})).getByRole('button', {name: /双账核对/}));
+    expect(screen.queryByRole('region', { name: '单线审批棋盘' })).not.toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('group', {name: '九种番外玩法'})).getByRole('button', {name: /双账核对/}));
     fireEvent.click(screen.getByRole('button', { name: '开始双账核对' }));
     const panel = within(screen.getByRole('region', { name: '双账核对棋盘' }));
     fireEvent.click(panel.getAllByRole('button', { name: /^核对第/ })[0]);
@@ -52,12 +52,12 @@ test('the draw does not repeat within eight draws or start any puzzle; jumping p
     fireEvent.click(screen.getByRole('button', { name: '抽一份番外' }));
     expect(screen.getByText(/^派到：/).textContent).not.toBe(last);
     fireEvent.click(screen.getByRole('button', { name: '查看抽中玩法 →' }));
-    fireEvent.click(within(screen.getByRole('group', {name: '八种番外玩法'})).getByRole('button', {name: /双账核对/}));
+    fireEvent.click(within(screen.getByRole('group', {name: '九种番外玩法'})).getByRole('button', {name: /双账核对/}));
     expect(panel.getByRole('status').textContent).toBe(local);
     expect(main.map(cell => cell.getAttribute('aria-pressed'))).toEqual(before);
     expect(localStorage.getItem(SAVE_KEY)).toBe(saved);
     fireEvent.click(screen.getByRole('button', { name: '返回番外调度台 ↑' }));
-    expect(screen.getByText('番外调度台 · 八种玩法')).toHaveFocus();
+    expect(screen.getByText('番外调度台 · 九种玩法')).toHaveFocus();
   } finally {
     random.mockRestore();
     localStorage.removeItem(SAVE_KEY);
@@ -69,7 +69,7 @@ test('a shortcut to an invited puzzle focuses its unique invitation heading with
   try {
     render(<Game />);
     desk();
-    fireEvent.click(within(screen.getByRole('group', {name: '八种番外玩法'})).getByRole('button', {name: /待办熔断/}));
+    fireEvent.click(within(screen.getByRole('group', {name: '九种番外玩法'})).getByRole('button', {name: /待办熔断/}));
     const heading = screen.getByRole('heading', { name: '同题挑战 · 待办熔断' });
     expect(heading).toHaveFocus();
     expect(document.querySelectorAll('#challenge-queue')).toHaveLength(1);

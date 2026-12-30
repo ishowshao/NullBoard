@@ -9,6 +9,7 @@ export const challenges = [
   { id: 'alternating', name: '轮流签字', note: '两组交替操作' },
   { id: 'ledger', name: '双账核对', note: '同步清掉两本账' },
   { id: 'pairs', name: '工单归档', note: '相邻交换 · 6／8／10 步' },
+  { id: 'route', name: '单线审批', note: '5×5 · 一笔走遍部门' },
 ] as const;
 
 type ChallengeId = typeof challenges[number]['id'];
@@ -39,14 +40,14 @@ export default function ChallengeDesk() {
   }
   const chosen = challenges.find(challenge => challenge.id === last);
   return <details className="game-practice challenge-desk">
-    <summary id="challenge-desk-title">番外调度台 · 八种玩法</summary>
+    <summary id="challenge-desk-title">番外调度台 · 九种玩法</summary>
     <p>选一种玩法直接跳到规则，或抽一份新派单。只看不接单，不影响任何进行中的棋盘。</p>
     <div className="challenge-draw">
       <button type="button" onClick={draw}>抽一份番外</button>
       {chosen && <><span role="status">派到：{chosen.name}</span>
         <button onClick={() => revealChallenge(chosen.id)}>查看抽中玩法 →</button></>}
     </div>
-    <div className="challenge-links" role="group" aria-label="八种番外玩法">
+    <div className="challenge-links" role="group" aria-label="九种番外玩法">
       {challenges.map(challenge => <button type="button" key={challenge.id} onClick={() => revealChallenge(challenge.id)}>
         <strong>{challenge.name}</strong><small>{challenge.note}</small>
       </button>)}
