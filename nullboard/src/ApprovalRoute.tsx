@@ -8,6 +8,33 @@ export const ROUTE_BLOCKED = [4, 9, 12, 15, 17, 24] as const;
 export const ROUTE_TOTAL = ROUTE_SIZE ** 2 - ROUTE_BLOCKED.length;
 const blocked = new Set<number>(ROUTE_BLOCKED);
 
+const paperCells = Array.from({ length: ROUTE_SIZE ** 2 }, (_, i) =>
+  i === ROUTE_START ? 'S' : i === ROUTE_END ? 'E' : blocked.has(i) ? 'X' : '.');
+const paperRows = Array.from({ length: ROUTE_SIZE }, (_, row) =>
+  paperCells.slice(row * ROUTE_SIZE, (row + 1) * ROUTE_SIZE).join(' '));
+const paperRule = 'S 收件、E 发件、X 休假、. 待签。只能上下左右走，不可重复或穿过 X，最后到 E。';
+const paperGoal = '从 S 起共签 ' + ROUTE_TOTAL + ' 格（' + (ROUTE_TOTAL - 1) + ' 次交接），请画一条完整路线。';
+
+function RoutePaperCard() {
+  return <details className="game-receipt game-paper approval-route-paper">
+    <summary>抄到纸上 · 空白审批单</summary>
+    <div className="route-paper-card">
+      <h3>NullBoard · 空白审批单</h3>
+      <div className="route-paper-grid" aria-hidden="true">
+        {paperCells.map((cell, i) =>
+          <span key={i} className={cell === 'X' ? 'paper-blocked' : ''}>{cell}</span>)}
+      </div>
+      <p>{paperRule}</p>
+      <p>{paperGoal}</p>
+      <p className="route-paper-note">纸笔专用 · 截图即可带走</p>
+    </div>
+    <label htmlFor="approval-route-paper-text">空白题面（手动复制到笔记，不含当前路线）</label>
+    <textarea id="approval-route-paper-text" readOnly rows={12}
+      value={['NullBoard · 单线审批', ...paperRows, paperRule, paperGoal, fixedChallengeUrls.route].join('\n')}
+      onFocus={event => event.currentTarget.select()} />
+  </details>;
+}
+
 export function routeNeighbors(cell: number): number[] {
   const row = Math.floor(cell / ROUTE_SIZE), col = cell % ROUTE_SIZE;
   return [row > 0 ? cell - ROUTE_SIZE : -1, col + 1 < ROUTE_SIZE ? cell + 1 : -1,
@@ -100,6 +127,7 @@ export default function ApprovalRoute({ invited = false }: { invited?: boolean }
           onFocus={event => event.currentTarget.select()} />
       </details>}
     </section>}
+    <RoutePaperCard />
     <details className="game-receipt">
       <summary>邀请朋友玩「单线审批」</summary>
       <label htmlFor="approval-route-invite">同题链接（手动复制，打开后主动开始）</label>

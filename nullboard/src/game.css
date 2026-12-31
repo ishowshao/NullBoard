@@ -188,3 +188,13 @@
 .approval-route-cell.route-end:not(.route-visited) { border: 2px dashed #bce6f1; color: #bce6f1; }
 .approval-route-cell[aria-disabled="false"]:hover { border-color: #fff; cursor: pointer; }
 @media (max-width: 380px) { .approval-route-board { padding: 12px; } .approval-route-grid { gap: 4px; } }
+
+
+.route-paper-card { box-sizing: border-box; max-width: 340px; padding: 16px; margin: 0 0 12px; border: 1px solid #a9a59a; border-radius: 4px; background: #fdfbf4; color: #25342c; }
+.route-paper-card h3 { font-size: 16px; font-weight: 800; margin-bottom: 12px; }
+.route-paper-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; border: 1px solid #25342c; padding: 1px; max-width: 270px; margin-bottom: 12px; }
+.route-paper-grid span { display: grid; place-items: center; aspect-ratio: 1; border: 1px solid #25342c; font: 700 18px/1 ui-monospace, monospace; }
+.route-paper-grid .paper-blocked { background: #e1ded2; }
+.game-practice .route-paper-card p { color: #25342c; font-size: 13px; margin: 8px 0 0; }
+.game-practice .route-paper-card .route-paper-note { font-size: 11px; letter-spacing: .06em; border-top: 1px dashed #a9a59a; padding-top: 8px; }
+.approval-route-paper textarea { overflow-wrap: anywhere; }

@@ -94,3 +94,40 @@ test('shared URL waits for start, excludes other invitations and supports the de
     window.history.replaceState({}, '', '/');
   }
 });
+
+test('paper card is available before start and stays blank during progress, win and exit', () => {
+  localStorage.removeItem(SAVE_KEY);
+  render(<Game />);
+  fireEvent.click(screen.getByRole('button', { name: '保存当前局' }));
+  const saved = localStorage.getItem(SAVE_KEY);
+  fireEvent.click(screen.getByText('单线审批 · 一笔签完'));
+  fireEvent.click(screen.getByText('抄到纸上 · 空白审批单'));
+  const paper = screen.getByRole('textbox', { name: /空白题面/ });
+  const text = [
+    'NullBoard · 单线审批',
+    '. . . . X', '. . . . X', '. . X . .', 'X . X . .', 'E . S . X',
+    'S 收件、E 发件、X 休假、. 待签。只能上下左右走，不可重复或穿过 X，最后到 E。',
+    '从 S 起共签 19 格（18 次交接），请画一条完整路线。',
+    'https://ishowshao.github.io/NullBoard/?challenge=route',
+  ].join('\n');
+  expect(paper).toHaveValue(text);
+  expect(paper).toHaveAttribute('readonly');
+  expect(screen.queryByRole('region', { name: '单线审批棋盘' })).not.toBeInTheDocument();
+  fireEvent.focus(paper);
+  expect((paper as HTMLTextAreaElement).selectionEnd).toBe(text.length);
+  fireEvent.click(screen.getByRole('button', { name: '开始单线审批' }));
+  fireEvent.click(cells()[23]);
+  expect(panel().getByRole('status')).toHaveTextContent('已签 2 / 19');
+  expect(paper).toHaveValue(text);
+  fireEvent.click(screen.getByText('抄到纸上 · 空白审批单'));
+  fireEvent.click(screen.getByText('抄到纸上 · 空白审批单'));
+  expect(panel().getByRole('status')).toHaveTextContent('已签 2 / 19');
+  solution.slice(2).forEach(i => fireEvent.click(cells()[i]));
+  expect(panel().getByRole('status')).toHaveTextContent('全部 19 格签完');
+  expect(paper).toHaveValue(text);
+  fireEvent.click(panel().getByRole('button', {name: '退出审批'}));
+  expect(screen.getByRole('button', {name: '开始单线审批'})).toHaveFocus();
+  expect(paper).toHaveValue(text);
+  expect(localStorage.getItem(SAVE_KEY)).toBe(saved);
+  localStorage.removeItem(SAVE_KEY);
+});
