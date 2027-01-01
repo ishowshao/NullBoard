@@ -27,6 +27,25 @@ export function processPair(queue: string, i: number): string {
   return queue.slice(0, i) + pair + queue.slice(i + 2);
 }
 
+/** Valid archive queues contain exactly two of each surviving label.
+ * An interleaved pair of labels needs one exchange before either can cancel;
+ * nested and disjoint pairs need no exchange. Then cancel each label once.
+ */
+export function minimumArchiveMoves(queue: string): number {
+  const labels = Array.from(new Set(queue));
+  let moves = labels.length;
+  for (let i = 0; i < labels.length; i++) {
+    const a = queue.indexOf(labels[i]);
+    const b = queue.lastIndexOf(labels[i]);
+    for (let j = i + 1; j < labels.length; j++) {
+      const c = queue.indexOf(labels[j]);
+      const d = queue.lastIndexOf(labels[j]);
+      if ((a < c && c < b && b < d) || (c < a && a < d && d < b)) moves++;
+    }
+  }
+  return moves;
+}
+
 type ArchivePairsProps = {
   invited?: boolean;
   cleared: readonly ArchiveMode[];
@@ -38,6 +57,7 @@ export default function ArchivePairs({ invited = false, cleared, onClear }: Arch
   const config = archiveModes[mode];
   const link = archiveModeUrl(mode);
   const [path, setPath] = useState<number[] | null>(null);
+  const [feasibility, setFeasibility] = useState<boolean | null>(null);
   const entry = useRef<HTMLButtonElement>(null);
   const result = useRef<HTMLParagraphElement>(null);
   const pairs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -57,6 +77,7 @@ export default function ArchivePairs({ invited = false, cleared, onClear }: Arch
   }, [path]);
   function begin() {
     nextFocus.current = 0;
+    setFeasibility(null);
     setPath([]);
   }
   function beginNext(id: ArchiveMode) {
@@ -105,6 +126,7 @@ export default function ArchivePairs({ invited = false, cleared, onClear }: Arch
               const after = processPair(queue, i);
               nextFocus.current = after.length === 0 || steps === config.limit - 1
                 ? 'result' : Math.min(i, after.length - 2);
+              setFeasibility(null);
               setPath([...path, i]);
               if (after.length === 0) onClear(mode);
             }}>
@@ -116,6 +138,14 @@ export default function ArchivePairs({ invited = false, cleared, onClear }: Arch
         ? `${steps} 步归档清空！没有留下任何工作，准许下班。`
         : stopped ? `${config.limitText}步用完，还剩 ${queue.length} 张。撤销或重开。`
           : `剩 ${config.limit - steps} 步 · ${queue.length} 张工单。`}</p>
+      {!won && <div className="archive-feasibility">
+        <div className="practice-actions">
+          <button type="button" onClick={() => setFeasibility(minimumArchiveMoves(queue) <= config.limit - steps)}>检查剩余步数（不剧透）</button>
+        </div>
+        <p aria-live="polite" className="archive-feasibility-message">{feasibility === null ? '' : feasibility
+          ? '按当前剩余步数，还有解。'
+          : '当前剩余步数不足，可撤销后再试。'}</p>
+      </div>}
       {won && nextMode && <div className="practice-actions archive-next">
         <button onClick={() => beginNext(nextMode)}>继续{archiveModes[nextMode].label} · {archiveModes[nextMode].limit} 步 →</button>
       </div>}
@@ -123,10 +153,11 @@ export default function ArchivePairs({ invited = false, cleared, onClear }: Arch
       <div className="game-controls">
         <button disabled={steps === 0} onClick={() => {
           nextFocus.current = path[steps - 1];
+          setFeasibility(null);
           setPath(path.slice(0, -1));
         }}>撤销归档一步</button>
         <button onClick={begin}>重开归档</button>
-        <button onClick={() => { nextFocus.current = 'entry'; setPath(null); }}>退出归档</button>
+        <button onClick={() => { nextFocus.current = 'entry'; setFeasibility(null); setPath(null); }}>退出归档</button>
       </div>
     </section>}
     {clearedAll && <details className="game-receipt archive-certificate">

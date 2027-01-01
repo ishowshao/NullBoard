@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import Game from './Game';
-import { INITIAL_QUEUE, PAIR_LIMIT, processPair, archiveModes, sharedArchiveMode, archiveModeUrl } from './ArchivePairs';
+import { INITIAL_QUEUE, PAIR_LIMIT, processPair, minimumArchiveMoves, archiveModes, sharedArchiveMode, archiveModeUrl } from './ArchivePairs';
 import { SAVE_KEY } from './gameSave';
 import { sharedFixedChallenge } from './stampShare';
 
@@ -241,4 +241,73 @@ test('winning a shared hard tier nominates the first missing tier; stamps surviv
   } finally {
     window.history.replaceState({}, '', '/');
   }
+});
+
+test('minimum moves equals independent reverse BFS for every reachable archive queue', () => {
+  const distances = new Map<string, number>([['', 0]]);
+  const pending = [''];
+  for (let head = 0; head < pending.length; head++) {
+    const queue = pending[head];
+    const depth = distances.get(queue)!;
+    expect(minimumArchiveMoves(queue)).toBe(depth);
+    const previous = [];
+    for (let i = 0; i + 1 < queue.length; i++) {
+      if (queue[i] !== queue[i + 1]) previous.push(queue.slice(0, i) + queue[i + 1] + queue[i] + queue.slice(i + 2));
+    }
+    for (const label of 'ABCD') {
+      if (queue.includes(label)) continue;
+      for (let i = 0; i <= queue.length; i++) previous.push(queue.slice(0, i) + label + label + queue.slice(i));
+    }
+    for (const state of previous) {
+      if (!distances.has(state)) { distances.set(state, depth + 1); pending.push(state); }
+    }
+  }
+  expect(distances.size).toBe(2921);
+});
+
+test('optional archive feasibility check never reveals a move, never spends a step, and resets after actions', () => {
+  render(<Game />);
+  fireEvent.click(screen.getByText('工单归档 · 相邻工单互相注销'));
+  const checkName = '检查剩余步数（不剧透）';
+  expect(screen.queryByRole('button', {name: checkName})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', {name: '开始工单归档'}));
+  const check = () => fireEvent.click(panel().getByRole('button', {name: checkName}));
+  const yes = '按当前剩余步数，还有解。';
+  const no = '当前剩余步数不足，可撤销后再试。';
+  const noFeedback = () => {
+    expect(screen.queryByText(yes)).not.toBeInTheDocument();
+    expect(screen.queryByText(no)).not.toBeInTheDocument();
+  };
+  noFeedback();
+  check();
+  expect(panel().getByText(yes)).toBeInTheDocument();
+  expect(panel().getByRole('status')).toHaveTextContent('剩 8 步 · 8 张');
+  fireEvent.click(moves()[0]); // optimal first move
+  noFeedback();
+  check();
+  expect(panel().getByText(yes)).toBeInTheDocument();
+  fireEvent.click(moves()[0]); // undo by exchanging again wastes two moves
+  noFeedback();
+  check();
+  expect(panel().getByText(no)).toBeInTheDocument();
+  expect(panel().getByRole('status')).toHaveTextContent('剩 6 步 · 8 张');
+  fireEvent.click(panel().getByRole('button', {name: '撤销归档一步'}));
+  noFeedback();
+  check();
+  expect(panel().getByText(yes)).toBeInTheDocument();
+  fireEvent.click(panel().getByRole('button', {name: '重开归档'}));
+  noFeedback();
+  check();
+  fireEvent.click(panel().getByRole('button', {name: '退出归档'}));
+  noFeedback();
+  fireEvent.click(screen.getByRole('radio', {name: '轻量归档 · 6 步'}));
+  fireEvent.click(screen.getByRole('button', {name: '开始工单归档'}));
+  noFeedback();
+  check();
+  expect(panel().getByText(yes)).toBeInTheDocument();
+  [0,1,0,0,1,0].forEach(i => fireEvent.click(moves()[i]));
+  expect(screen.queryByRole('button', {name: checkName})).not.toBeInTheDocument();
+  noFeedback();
+  fireEvent.click(panel().getByRole('button', {name: '继续标准归档 · 8 步 →'}));
+  noFeedback();
 });
