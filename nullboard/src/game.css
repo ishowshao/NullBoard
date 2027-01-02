@@ -201,3 +201,11 @@
 
 .archive-feasibility-message { margin: 0.35rem 0; }
 .archive-feasibility-message:empty { margin: 0; }
+
+.archive-paper-card { max-width: 420px; }
+.archive-paper-strip { display: grid; grid-template-columns: repeat(8, minmax(0,1fr)); gap: 2px; }
+.archive-paper-strip span { min-width: 0; border: 1px solid #25342c; display: flex; flex-direction: column; align-items: center; padding: 4px 0; }
+.archive-paper-strip small { color: #526155; font-size: 10px; }
+.archive-paper-strip strong { font: 700 17px/1.5 ui-monospace, monospace; }
+.archive-paper label { margin-top: 8px; }
+.archive-paper .archive-paper-result { min-height: 1.5em; }

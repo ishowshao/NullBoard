@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import Game from './Game';
-import { INITIAL_QUEUE, PAIR_LIMIT, processPair, minimumArchiveMoves, archiveModes, sharedArchiveMode, archiveModeUrl } from './ArchivePairs';
+import { INITIAL_QUEUE, PAIR_LIMIT, processPair, minimumArchiveMoves, archiveModes, sharedArchiveMode, archiveModeUrl, verifyPaperArchive } from './ArchivePairs';
 import { SAVE_KEY } from './gameSave';
 import { sharedFixedChallenge } from './stampShare';
 
@@ -310,4 +310,44 @@ test('optional archive feasibility check never reveals a move, never spends a st
   noFeedback();
   fireEvent.click(panel().getByRole('button', {name: '继续标准归档 · 8 步 →'}));
   noFeedback();
+});
+
+test('paper checker accepts legal complete records and refuses invalid or incomplete moves without spoilers', () => {
+  expect(verifyPaperArchive('standard', route.map(i => i + 1).join(' '))).toContain('8 步清空');
+  expect(verifyPaperArchive('warmup', '1，2,1 1 2 1')).toContain('6 步清空');
+  expect(verifyPaperArchive('rush', '1 2 1 3 2 1 4 3 2 1')).toContain('10 步清空');
+  expect(verifyPaperArchive('standard', '1 2 7')).toContain('第 3 步无效');
+  expect(verifyPaperArchive('warmup', '1')).toContain('还有 8 张');
+  expect(verifyPaperArchive('warmup', '1 2 1 1 2 1 1')).toContain('超过 6 步');
+  expect(verifyPaperArchive('warmup', '1.2')).toContain('编号');
+  expect(verifyPaperArchive('warmup', '')).toContain('请填写');
+});
+
+test('paper card is always initial, validates independently and clears stale answers on tier change', () => {
+  window.history.replaceState({}, '', '/NullBoard/?challenge=pairs');
+  const {unmount} = render(<Game />);
+  const progress = screen.getByLabelText('本次访问归档进度');
+  fireEvent.click(screen.getByText('抄到纸上 · 归档交接单'));
+  const paper = screen.getByRole('textbox', {name: '归档题面（手动复制，不含当前走法）'});
+  expect((paper as HTMLTextAreaElement).value).toContain('工单：A B A C D B C D');
+  const answer = screen.getByRole('textbox', {name: /核对纸上记录/});
+  fireEvent.change(answer, { target: { value: route.map(i => i + 1).join(' ') } });
+  fireEvent.click(screen.getByRole('button', {name: '核对纸上归档'}));
+  expect(screen.getByText(/核对通过：8 步清空/)).toBeInTheDocument();
+  expect(progress).toHaveTextContent('0 / 3');
+  expect(screen.queryByRole('region', {name: '工单归档队伍'})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', {name: '开始工单归档'}));
+  fireEvent.click(moves()[0]);
+  expect((paper as HTMLTextAreaElement).value).toContain('工单：A B A C D B C D');
+  fireEvent.change(answer, {target: { value: '1' }});
+  expect(screen.queryByText(/核对通过/)).not.toBeInTheDocument();
+  expect(panel().getByRole('status')).toHaveTextContent('剩 7 步');
+  fireEvent.click(screen.getByRole('button', {name: '退出归档'}));
+  fireEvent.click(screen.getByRole('radio', {name: /轻量归档/}));
+  fireEvent.click(screen.getByText('抄到纸上 · 归档交接单'));
+  expect(screen.getByRole('textbox', {name: /核对纸上记录/})).toHaveValue('');
+  expect((screen.getByRole('textbox', {name: '归档题面（手动复制，不含当前走法）'}) as HTMLTextAreaElement).value).toContain('工单：A B A B C D C D');
+  expect(progress).toHaveTextContent('0 / 3');
+  unmount();
+  window.history.replaceState({}, '', '/');
 });

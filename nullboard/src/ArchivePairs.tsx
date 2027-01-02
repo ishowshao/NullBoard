@@ -46,6 +46,53 @@ export function minimumArchiveMoves(queue: string): number {
   return moves;
 }
 
+/** Paper answers name the left slip in the current queue, using 1-based indices. */
+export function verifyPaperArchive(mode: ArchiveMode, answer: string): string {
+  const config = archiveModes[mode];
+  const cleaned = answer.trim();
+  if (!cleaned) return '请填写你的交接记录。';
+  if (!/^[1-7](?:[\s,，]+[1-7])*$/.test(cleaned)) return '每步请输入 1–7 的编号，用空格或逗号隔开。';
+  const moves = cleaned.split(/[\s,，]+/).map(Number);
+  if (moves.length > config.limit) return `超过 ${config.limit} 步限额。`;
+  let queue: string = config.queue;
+  for (let i = 0; i < moves.length; i++) {
+    if (!queue.length) return `第 ${i + 1} 步多余：此前已清空。`;
+    if (moves[i] >= queue.length) return `第 ${i + 1} 步无效：该编号右侧没有工单或编号已超界。`;
+    queue = processPair(queue, moves[i] - 1);
+  }
+  return queue.length ? `记录有效，但还有 ${queue.length} 张工单未清空。` : `核对通过：${moves.length} 步清空！纸上归档完成。`;
+}
+
+function ArchivePaperCard({ mode }: { mode: ArchiveMode }) {
+  const [answer, setAnswer] = useState('');
+  const [judgment, setJudgment] = useState('');
+  const config = archiveModes[mode];
+  const rule = '每步选择相邻两张，相同就注销，不同就交换；每步后从 1 重新编号。';
+  const goal = `${config.limit} 步内清空。记下每步左侧工单的编号，不必记录字母。`;
+  const slips = Array.from(config.queue).join(' ');
+  return <details className="game-receipt game-paper archive-paper">
+    <summary>抄到纸上 · 归档交接单</summary>
+    <div className="route-paper-card archive-paper-card">
+      <h3>NullBoard · {config.label}</h3>
+      <div className="archive-paper-strip" aria-label={'起始顺序：' + slips}>
+        {Array.from(config.queue).map((letter, i) => <span key={i} aria-hidden="true"><small>{i + 1}</small><strong>{letter}</strong></span>)}
+      </div>
+      <p>{rule}</p><p>{goal}</p>
+      <p className="route-paper-note">纸笔专用 · 截图即可带走</p>
+    </div>
+    <label htmlFor="archive-paper-text">归档题面（手动复制，不含当前走法）</label>
+    <textarea id="archive-paper-text" rows={7} readOnly
+      value={['NullBoard · ' + config.label, '编号：1 2 3 4 5 6 7 8', '工单：' + slips, rule, goal, archiveModeUrl(mode)].join('\n')}
+      onFocus={event => event.currentTarget.select()} />
+    <label htmlFor="archive-paper-answer">核对纸上记录（每步左侧编号，以空格或逗号分隔）</label>
+    <textarea id="archive-paper-answer" rows={2} value={answer} onChange={event => { setAnswer(event.target.value); setJudgment(''); }}
+      placeholder="例如：2 1（仅格式示例）" />
+    <div className="practice-actions"><button type="button" onClick={() => setJudgment(verifyPaperArchive(mode, answer))}>核对纸上归档</button></div>
+    <p className="archive-paper-result" aria-live="polite">{judgment}</p>
+    <small>独立核对，不替你走棋、盖章或存档。</small>
+  </details>;
+}
+
 type ArchivePairsProps = {
   invited?: boolean;
   cleared: readonly ArchiveMode[];
@@ -160,6 +207,7 @@ export default function ArchivePairs({ invited = false, cleared, onClear }: Arch
         <button onClick={() => { nextFocus.current = 'entry'; setFeasibility(null); setPath(null); }}>退出归档</button>
       </div>
     </section>}
+    <ArchivePaperCard key={mode} mode={mode} />
     {clearedAll && <details className="game-receipt archive-certificate">
       <summary>三档全清 · 零工单归档员证书</summary>
       <label htmlFor="archive-all-receipt">三档通关回执（手动复制，不会自动发布）</label>
